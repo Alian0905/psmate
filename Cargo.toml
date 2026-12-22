@@ -23,4 +23,6 @@ thiserror = "2.0.21"
 schemars = "0.8.22"
 sha2 = "0.11.3"
 libc = "0.2"
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
 psmate-proto = { path = "crates/psmate-proto" }
