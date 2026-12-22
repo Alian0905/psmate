@@ -8,3 +8,6 @@ rust-version.workspace = true
 
 [dependencies]
 sha2 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+psmate-proto = { workspace = true }

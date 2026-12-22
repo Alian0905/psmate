@@ -4,8 +4,35 @@
 //! Unix socket 客户端、拉起守护进程、PSMATE_HOME 目录约定。
 //! 只做协议和传输，不依赖其他自有 crate。
 
+use serde::{Deserialize, Serialize};
+
 /// 协议版本号。客户端和守护进程用它核对是否兼容。
 pub const PROTO_VERSION: u32 = 1;
+
+/// 服务的运行时类型，识别阶段按类型表命中。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Runtime {
+    Java,
+    Node,
+    Python,
+    Go,
+    Dotnet,
+    Docker,
+    Resident,
+    Tunnel,
+    Other,
+}
+
+/// 服务分类：前端、后端、常驻、其他（定稿 R-2）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Category {
+    Frontend,
+    Backend,
+    Resident,
+    Other,
+}
 
 #[cfg(test)]
 mod tests {

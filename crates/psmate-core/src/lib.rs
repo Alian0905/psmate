@@ -4,5 +4,6 @@
 //! 告警规则、格式化、状态文件。不做系统调用，不碰进程、端口和文件系统；
 //! 项目文件的读取通过接口注入，采集和进程操作都在 psmate-daemon。
 
+pub mod classify;
 pub mod key;
 pub mod model;

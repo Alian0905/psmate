@@ -96,6 +96,9 @@ version = "0.1.0"
 name = "psmate-core"
 version = "0.1.0"
 dependencies = [
+ "psmate-proto",
+ "serde",
+ "serde_json",
  "sha2",
 ]
 

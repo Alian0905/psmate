@@ -27,6 +27,31 @@ pub fn make_proc(pid: i32, ppid: i32) -> ProcInfo {
     }
 }
 
+/// 造一条可定制的假进程：exe、args、cwd、ports 由测试给定，
+/// 其余字段给无害的固定值（start_secs 直接取 pid 的值）。
+pub fn proc(
+    pid: i32,
+    ppid: i32,
+    exe: &str,
+    args: &[&str],
+    cwd: Option<&Path>,
+    ports: &[u16],
+) -> ProcInfo {
+    ProcInfo {
+        pid,
+        ppid,
+        pgid: pid,
+        start_secs: pid as u64,
+        rss_bytes: 0,
+        exe: exe.to_string(),
+        args: args.iter().map(|arg| arg.to_string()).collect(),
+        cwd: cwd.map(|path| path.to_path_buf()),
+        env: Default::default(),
+        ports: ports.to_vec(),
+        output: OutputTarget::Tty,
+    }
+}
+
 /// 按 `(pid, ppid)` 列表造一张表，sampled_at_ms 固定为 0。
 macro_rules! table {
     ($(($pid:expr, $ppid:expr)),+ $(,)?) => {{
