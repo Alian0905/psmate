@@ -1,0 +1,36 @@
+# 夹具来源: lsof -a -p <pid> -d 1,2 -Fn 对 5 个候选进程各一次（真实输出，合并；# 行为段头，解析时跳过）
+# 段: pid=42640 kind=node exe=/Users/xxx/.nvm/versions/node/v22.17.0/bin/node（lsof -a -p 42640 -d 1,2 -Fn）
+p42640
+f1
+n->0x2a25d06decafd64c
+f2
+n->0x5795f4f72a68ccdf
+
+# 段: pid=56835 kind=python exe=/Users/xxx/miniconda3/bin/python3（lsof -a -p 56835 -d 1,2 -Fn）
+p56835
+f1
+n/private/var/folders/9f/47412jxj4tnbvyb5ygtb4y9r0000gn/T/zcode-bash-1MAymA/sess_d41cb3a7-c040-44cc-bb0b-b04ad5f5af0c/call_050a4168383c46a9bfb1d4e8-stdout.log
+f2
+n/private/var/folders/9f/47412jxj4tnbvyb5ygtb4y9r0000gn/T/zcode-bash-1MAymA/sess_d41cb3a7-c040-44cc-bb0b-b04ad5f5af0c/call_050a4168383c46a9bfb1d4e8-stdout.log
+
+# 段: pid=653 kind=other exe=/System/Library/Frameworks/Accounts.framework/Versions/A/Support/accountsd（lsof -a -p 653 -d 1,2 -Fn）
+p653
+f1
+n/dev/null
+f2
+n/dev/null
+
+# 段: pid=733 kind=other exe=/System/Library/CoreServices/AirPlayUIAgent.app/Contents/MacOS/AirPlayUIAgent（lsof -a -p 733 -d 1,2 -Fn）
+p733
+f1
+n/dev/null
+f2
+n/dev/null
+
+# 段: pid=63755 kind=other exe=/System/Library/PrivateFrameworks/AuthKit.framework/Versions/A/Support/akd（lsof -a -p 63755 -d 1,2 -Fn）
+p63755
+f1
+n/dev/null
+f2
+n/dev/null
+

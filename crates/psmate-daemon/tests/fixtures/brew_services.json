@@ -1,0 +1,44 @@
+[
+  {
+    "name": "mysql@5.7",
+    "status": "started",
+    "user": "xxx",
+    "file": "/Users/xxx/Library/LaunchAgents/homebrew.mxcl.mysql@5.7.plist",
+    "exit_code": null
+  },
+  {
+    "name": "nginx",
+    "status": "started",
+    "user": "xxx",
+    "file": "/Users/xxx/Library/LaunchAgents/homebrew.mxcl.nginx.plist",
+    "exit_code": null
+  },
+  {
+    "name": "php@7.4",
+    "status": "none",
+    "user": null,
+    "file": "/opt/homebrew/opt/php@7.4/homebrew.mxcl.php@7.4.plist",
+    "exit_code": null
+  },
+  {
+    "name": "php@8.1",
+    "status": "none",
+    "user": null,
+    "file": "/opt/homebrew/opt/php@8.1/homebrew.mxcl.php@8.1.plist",
+    "exit_code": null
+  },
+  {
+    "name": "postgresql@19",
+    "status": "none",
+    "user": null,
+    "file": "/opt/homebrew/Cellar/postgresql/17.12/sh.brew.postgresql@19.plist",
+    "exit_code": null
+  },
+  {
+    "name": "redis",
+    "status": "started",
+    "user": "xxx",
+    "file": "/Users/xxx/Library/LaunchAgents/homebrew.mxcl.redis.plist",
+    "exit_code": null
+  }
+]

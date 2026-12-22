@@ -1,0 +1,10 @@
+[package]
+name = "collect"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Task 3 的探测程序，不进工作区，不发布。
+[dependencies]
+sysinfo = "0.37"
+libc = "0.2"

@@ -12,3 +12,7 @@ dist
 
 # 执行工作区，不进 git
 .superpowers/
+
+# Task 3 探测程序的本地产物（out 里是含真实路径的原始输出，不入库）
+/spikes/collect/target/
+/spikes/collect/out/
