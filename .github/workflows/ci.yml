@@ -1,0 +1,43 @@
+# PSMate 的 CI。
+# rust-linux 只跑 psmate-proto 和 psmate-core：
+# 这两个 crate 必须能在 Linux 上编译和测试，这是"核心可移植"的证据；
+# rust-macos 在平台基线（macOS 14、Apple Silicon）上跑全工作区。
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rust-linux:
+    name: Rust（Linux，proto + core）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装固定工具链
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: 检查格式
+        run: cargo fmt --check
+      - name: Clippy（proto + core）
+        run: cargo clippy -p psmate-core -p psmate-proto --all-targets -- -D warnings
+      - name: 测试（proto + core）
+        run: cargo test -p psmate-core -p psmate-proto
+
+  rust-macos:
+    name: Rust（macOS，全工作区）
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装固定工具链
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy（全工作区）
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: 测试（全工作区）
+        run: cargo test --workspace
+      - name: 构建（release）
+        run: cargo build --workspace --release

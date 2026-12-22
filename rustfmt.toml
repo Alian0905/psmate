@@ -1,0 +1,2 @@
+# PSMate 的 rustfmt 配置：保持默认风格，只固定 edition 与工作区一致。
+edition = "2021"
