@@ -32,6 +32,7 @@ pub struct ProcInfo {
 }
 
 /// 标准输出的去处：区分是否重定向到文件，供日志采集参考。
+#[derive(Debug, Clone)]
 pub enum OutputTarget {
     /// 直接连着终端。
     Tty,

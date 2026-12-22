@@ -6,6 +6,7 @@
 //! Task 10 只做骨架：单实例锁、socket 服务、进程身份核对、accept 循环。
 //! 采集、托管、控制操作在后续任务落地；tokio 等 Task 13 的 Supervisor 再加。
 
+pub mod collect;
 pub mod instance;
 pub mod peer;
 pub mod server;
