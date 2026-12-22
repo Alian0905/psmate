@@ -4,6 +4,7 @@
 //! Unix socket 客户端、拉起守护进程、PSMATE_HOME 目录约定。
 //! 只做协议和传输，不依赖其他自有 crate。
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// 协议版本号。客户端和守护进程用它核对是否兼容。
@@ -25,7 +26,8 @@ pub enum Runtime {
 }
 
 /// 服务分类：前端、后端、常驻、其他（定稿 R-2）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// JsonSchema 供 psmate-core 的 state.json schema 使用。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Category {
     Frontend,
@@ -91,6 +93,51 @@ impl Lang {
             Lang::En
         }
     }
+}
+
+/// 菜单栏显示模式（定稿第 7 节）：两者都显示、只显示计数、只显示内存。
+/// 默认两者都显示。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MenuBarMode {
+    #[default]
+    Both,
+    Count,
+    Mem,
+}
+
+/// 应用设置。Default 是定稿第 7 节的默认值：登录启动、新服务通知开、
+/// 菜单栏两者都显示、日志保留 7 天；也是 state.json 里缺字段时的取值来源。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Settings {
+    /// 登录时自动启动 PSMate。
+    pub login_item: bool,
+    /// 有新服务出现时发通知。
+    pub notify_new: bool,
+    /// 菜单栏显示模式。
+    pub menubar_mode: MenuBarMode,
+    /// 日志保留天数，取值限定 3、7、14、30（校验在 psmate-core 的 state::parse）。
+    pub log_retention_days: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            login_item: true,
+            notify_new: true,
+            menubar_mode: MenuBarMode::Both,
+            log_retention_days: 7,
+        }
+    }
+}
+
+/// 服务分组：id 是稳定标识，name 是显示名。分组只用于筛选，不影响服务本身。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Group {
+    /// 分组的稳定标识。
+    pub id: String,
+    /// 分组的显示名。
+    pub name: String,
 }
 
 #[cfg(test)]

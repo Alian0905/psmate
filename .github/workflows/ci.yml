@@ -25,6 +25,9 @@ jobs:
         run: cargo clippy -p psmate-core -p psmate-proto --all-targets -- -D warnings
       - name: 测试（proto + core）
         run: cargo test -p psmate-core -p psmate-proto
+      # state.schema.json 由测试生成并比对：代码改了 schema 却没提交新文件时，这里兜底拦住
+      - name: 检查 schema 没有过期
+        run: git diff --exit-code schemas/
 
   rust-macos:
     name: Rust（macOS，全工作区）
