@@ -5,6 +5,8 @@
 //! 项目文件的读取通过接口注入，采集和进程操作都在 psmate-daemon。
 
 pub mod classify;
+pub mod format;
+pub mod hints;
 pub mod key;
 pub mod launcher;
 pub mod model;

@@ -51,6 +51,48 @@ pub enum Launcher {
     Unknown,
 }
 
+/// 告警（定稿 R-9）：端口被占、重复实例、孤儿进程、非 0 退出。
+/// Task 9 收进 types.rs。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Warning {
+    PortInUse { port: u16 },
+    Duplicate { count: u32 },
+    Orphan,
+    Exited { code: i32 },
+}
+
+/// 日志行级别：错误、警告、普通（判定规则在 psmate-core 的 level_of）。
+/// Task 9 收进 types.rs。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    Error,
+    Warn,
+    Info,
+}
+
+/// 界面语言：跟随系统 locale，以 zh 开头是中文，否则英文。
+/// Task 9 收进 types.rs。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lang {
+    Zh,
+    En,
+}
+
+impl Lang {
+    /// 从 locale 字符串判断语言：以 "zh" 开头（不分大小写）⇒ 中文，
+    /// 其余包括空串都按英文。
+    pub fn from_locale(s: &str) -> Lang {
+        if s.len() >= 2 && s.as_bytes()[..2].eq_ignore_ascii_case(b"zh") {
+            Lang::Zh
+        } else {
+            Lang::En
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
