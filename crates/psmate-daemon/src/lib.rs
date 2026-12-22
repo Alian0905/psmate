@@ -7,8 +7,11 @@
 //! 采集、托管、控制操作在后续任务落地；tokio 等 Task 13 的 Supervisor 再加。
 
 pub mod collect;
+pub mod engine;
 pub mod instance;
 pub mod peer;
+pub mod sampling;
+pub mod seen;
 pub mod server;
 
 use std::io::Write;

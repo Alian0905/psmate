@@ -162,7 +162,7 @@ pub struct Service {
     pub runtime_label: String,
     /// 谁拉起的（定稿 R-6）。
     pub launcher: Launcher,
-    /// 经由什么拉起，如 "Homebrew"、"Docker"；进程直起的为 None。
+    /// 谁起的/来源。所有行都填：brew 为 Homebrew、容器为 Docker、其余为启动者显示名。
     pub via: Option<String>,
     /// 启动时刻，毫秒。停过的行保留最后一次的值。
     pub started_at_ms: i64,

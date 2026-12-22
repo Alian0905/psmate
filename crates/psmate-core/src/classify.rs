@@ -739,7 +739,9 @@ fn java_name(p: &ProcInfo) -> String {
 
 /// 去掉名字末尾的版本段：纯数字点段（1.0.0）、数字开头带 SNAPSHOT/final/release
 /// 的段、或单独的 SNAPSHOT/final/release 段，从末尾连续去掉，全去掉就不去。
-fn strip_version_suffix(name: &str) -> &str {
+/// 公开给 psmate-daemon 的托管命令兜底名（spec_name）共用：同一个服务
+/// `server-SNAPSHOT.jar` 在活行识别和停行恢复两条路上必须得到同一个名字。
+pub fn strip_version_suffix(name: &str) -> &str {
     let mut cur = name;
     while let Some(idx) = cur.rfind('-') {
         if !version_like(&cur[idx + 1..]) {
