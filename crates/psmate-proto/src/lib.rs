@@ -34,6 +34,23 @@ pub enum Category {
     Other,
 }
 
+/// 谁拉起的服务（定稿 R-6），判定规则见 ADR-0002 决策五的 `LAUNCHER_RULES`。
+/// 会话类（Codex 到 Terminal）的锚点进程没了就是孤儿（定稿 R-7）。
+/// Task 9 收进 types.rs。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Launcher {
+    Codex,
+    ZCode,
+    ClaudeCode,
+    Idea,
+    VsCode,
+    Terminal,
+    Docker,
+    System,
+    Unknown,
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
