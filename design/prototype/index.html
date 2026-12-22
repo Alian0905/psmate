@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PSMate · 本地服务管家（设计稿）</title>
+  <meta name="description" content="PSMate 设计稿：AI、IDE、终端启动的本地服务，自动发现、一键启停、看日志、按分类和分组筛选。纯静态原型，示例数据，不操作真实服务。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="stage">
+    <header class="stage-head">
+      <div class="stage-title">
+        <strong>PSMate</strong>
+        <span>本地服务管家，设计稿 v0.2</span>
+      </div>
+      <div class="stage-tools">
+        <div class="seg seg-stage" role="group" aria-label="外观">
+          <button class="seg-btn is-on" data-action="appearance" data-value="light">浅色</button>
+          <button class="seg-btn" data-action="appearance" data-value="dark">深色</button>
+        </div>
+        <button class="stage-btn" data-action="simulate">模拟 AI 又起了一个服务</button>
+        <button class="stage-btn" data-action="reset">重置演示</button>
+      </div>
+    </header>
+
+    <div class="screen-wrap" id="screenWrap">
+      <div class="screen" id="screen" width="1280">
+        <div class="menubar" id="menubar"></div>
+        <div class="notif" id="notif" hidden></div>
+        <section class="win" id="win" aria-label="PSMate 主窗口"></section>
+        <div class="popover" id="popover" hidden></div>
+        <div class="menu" id="menu" hidden></div>
+      </div>
+    </div>
+
+    <section class="notes" id="notes">
+      <h2>设计说明</h2>
+      <p class="notes-lead">原型是静态页面，服务、日志、内存都是编的示例，点任何按钮都不会动你电脑上的东西。窗口、弹窗、右键菜单、重命名、多选都能点。</p>
+
+      <div class="notes-grid">
+        <article class="note note-wide">
+          <h3>一句话</h3>
+          <p>菜单栏里的小工具，装上就能用。AI、IDE、终端起的服务它自己找出来，按启动时间排成一张平铺的列表，谁起的、哪个项目、占多少内存一眼看清，点一下就能停、重启、看日志。</p>
+        </article>
+
+        <article class="note note-wide">
+          <h3>和上一版比，变了什么</h3>
+          <table class="cmp">
+            <thead><tr><th></th><th>上一版（本地开发工作台）</th><th>这一版</th></tr></thead>
+            <tbody>
+              <tr><td>入口</td><td>先建项目、配服务、选开发模式</td><td>打开就有，自动发现</td></tr>
+              <tr><td>页面</td><td>5 个页面，左侧一排导航</td><td>菜单栏弹窗，加 1 个小窗</td></tr>
+              <tr><td>列表</td><td>按项目分组，带表头</td><td>按启动时间平铺，用分类和分组筛</td></tr>
+              <tr><td>功能</td><td>13 项需求</td><td>5 件核心，4 个小补充</td></tr>
+              <tr><td>样子</td><td>网页后台</td><td>macOS 原生小工具</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="note">
+          <h3>做的，5 件</h3>
+          <ul>
+            <li><b>自动发现。</b>Java、Node、Python、Docker、brew/launchd 起的服务全部自己出现，识别类型、端口、目录、启动时间。</li>
+            <li><b>看。</b>状态、端口、谁起的、内存。默认按启动时间从新到旧排，新起的在最上面。</li>
+            <li><b>停、启、重启。</b>点一行，或者多选后一起。</li>
+            <li><b>日志。</b>选中一行，日志在底部出来，能筛选、能跟随。</li>
+            <li><b>筛选。</b>分类自动识别（前端、后端、常驻、其他），分组手动打。两个都只是筛选条件。</li>
+          </ul>
+        </article>
+
+        <article class="note">
+          <h3>加的，4 个</h3>
+          <ul>
+            <li><b>服务名后面跟项目名。</b>很多 jar 都叫 ruoyi-admin，平铺以后分不清是谁的，所以名字后面自动跟 git 仓库的目录名。名字里已经带了项目名的（比如 hotline-admin）就不重复。</li>
+            <li><b>谁起的，和孤儿回收。</b>每个服务标出是 Codex、ZCode、IDEA、终端还是 Docker 起的。启动它的 AI 会话或终端已经关了，就标成孤儿，一键回收，内存马上回来。</li>
+            <li><b>能做什么就显示什么。</b>找得到启动命令的才给重启，拿得到日志才给日志。拿不到的直接说原因（比如“输出在原终端”），不给按了没用的按钮。</li>
+            <li><b>异常直接标在行上。</b>端口被占、同一个服务起了两份、异常退出，都在那一行提醒，不单独做一页。</li>
+          </ul>
+        </article>
+
+        <article class="note">
+          <h3>不做的</h3>
+          <ul>
+            <li>项目向导、开发模式</li>
+            <li>打包流水线页面，连同“打包后重启”</li>
+            <li>操作记录页</li>
+            <li>CPU、内存大图和依赖拓扑图</li>
+            <li>整组一键启停。用“按分组筛出来，全选，一起停”代替</li>
+          </ul>
+        </article>
+
+        <article class="note">
+          <h3>页面就这几块</h3>
+          <ol>
+            <li><b>菜单栏常驻项。</b>在跑几个、占多少内存。有异常变黄。</li>
+            <li><b>弹窗。</b>点菜单栏出来，看一眼、停一个、回收孤儿。</li>
+            <li><b>主窗口。</b>一张平铺列表，底部是日志。⌘ 点选、⇧ 选一段、⌘A 全选；回车看日志，空格启停，⌘K 搜索。</li>
+            <li><b>右键菜单。</b>重命名、移到分组、改分类、复制启动命令、在浏览器打开。</li>
+            <li><b>三个小弹层。</b>AI 接入、新建分组、管理分组。</li>
+          </ol>
+        </article>
+
+        <article class="note">
+          <h3>AI 接入，可选</h3>
+          <p>不接入照样能用。接入就两步：装一个命令 <code>psmate</code>，往 AI 的规则里加一段“起服务用 <code>psmate run</code> 包一下”。</p>
+          <p>之后 AI 起的服务日志完整、能重启，还会标出是哪个 AI 起的。点主窗口右上角的 ⋯，或者弹窗底部的“AI 接入”能看到给 AI 的那段话。</p>
+        </article>
+
+        <article class="note note-wide">
+          <h3>已经定了的</h3>
+          <ul>
+            <li>列表按启动时间平铺，不自动分组。分组只当筛选条件，手动打。</li>
+            <li>多选。</li>
+            <li>分类自动识别：前端、后端、常驻、其他。认错了可以右键手动改。Docker 容器归常驻。</li>
+            <li>服务名后面跟项目名。</li>
+            <li>“打包后重启”不进第一版。</li>
+            <li>名字：PSMate，命令 <code>psmate</code>。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Rust
+/target
+
+# Node / 前端
+node_modules
+dist
+.vite
+
+# 系统与日志
+.DS_Store
+*.log
+
+# 执行工作区，不进 git
+.superpowers/
