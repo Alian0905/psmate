@@ -13,7 +13,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -30,6 +29,7 @@ use crate::engine::Engine;
 use crate::logs::LogStore;
 use crate::ops::{self, Signal, Stopped};
 use crate::sampling::SamplingLoop;
+use crate::server;
 use crate::state_store::StateStore;
 use crate::supervisor::{OutputSink, RunSpec, Supervisor};
 use crate::{Backend, ConnCtx, EventSink};
@@ -40,9 +40,24 @@ pub const WATCH_INTERVAL: Duration = Duration::from_secs(2);
 pub const IDLE_INTERVAL: Duration = Duration::from_secs(10);
 /// 停止的宽限：SIGTERM 之后等 5 秒再 SIGKILL（定稿 R-10）。
 pub const STOP_GRACE: Duration = Duration::from_secs(5);
-/// 空闲退出的门槛：无 Watch/订阅连接、无托管进程、距最后一次请求满
+/// 空闲退出的默认门槛：无 Watch/订阅连接、无托管进程、距最后一次请求满
 /// 60 秒（定稿第 5 节守护进程生死；Task 16 的 daemon_exits_after_idle）。
+/// 测试用 `PSMATE_IDLE_EXIT_SECONDS` 缩短，见 [`idle_exit_after`]。
 pub const IDLE_EXIT_AFTER: Duration = Duration::from_secs(60);
+
+/// 空闲退出的门槛。默认 60 秒（定稿第 7 节）；环境变量
+/// `PSMATE_IDLE_EXIT_SECONDS` 可以覆盖——Task 16 的空闲退出测试等不起
+/// 真 60 秒。值不是正整数就回默认。
+pub fn idle_exit_after() -> Duration {
+    match std::env::var("PSMATE_IDLE_EXIT_SECONDS")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .filter(|secs| *secs > 0)
+    {
+        Some(secs) => Duration::from_secs(secs),
+        None => IDLE_EXIT_AFTER,
+    }
+}
 /// 空闲检查的巡检间隔。
 const IDLE_CHECK: Duration = Duration::from_secs(5);
 /// Shutdown 应答写出去之后留的退出缓冲。
@@ -59,11 +74,10 @@ type SnapshotSlot = Arc<Mutex<Option<Snapshot>>>;
 /// 停止身份核对和 Run 的归属判定读。
 type TableSlot = Arc<Mutex<Option<ProcTable>>>;
 
-/// 一个推送订阅：一条连接的出口（编码好的 JSON 行通道）加上它订的内容。
-/// 连接断开不需要显式注销——广播时 send 失败（收端已 drop）就把它从表里
-/// 剔除。
+/// 一个推送订阅：一条连接的出口（写泵）加上它订的内容。连接断开不需要
+/// 显式注销——广播时队列已断（收端已 drop）就把它从表里剔除。
 struct SubEntry {
-    tx: std_mpsc::Sender<String>,
+    pump: Arc<server::OutPump>,
     kind: SubKind,
 }
 
@@ -89,40 +103,46 @@ impl WatchRegistry {
     }
 
     /// 注册一个 Watch 订阅，返回订阅号。
-    fn add_watch(&self, tx: std_mpsc::Sender<String>) -> u64 {
+    fn add_watch(&self, pump: Arc<server::OutPump>) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.lock().insert(
             id,
             SubEntry {
-                tx,
+                pump,
                 kind: SubKind::Watch,
             },
         );
         id
     }
 
-    /// 注册一个日志跟随订阅（连接断开靠 send 失败剔除）。
-    fn add_logs_follow(&self, tx: std_mpsc::Sender<String>, id: String) -> u64 {
+    /// 注册一个日志跟随订阅（连接断开靠队列断掉剔除）。
+    fn add_logs_follow(&self, pump: Arc<server::OutPump>, id: String) -> u64 {
         let token = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.lock().insert(
             token,
             SubEntry {
-                tx,
+                pump,
                 kind: SubKind::LogsFollow { id },
             },
         );
         token
     }
 
-    /// 广播给所有 Watch 订阅；send 失败的（连接已断）顺手剔除。
+    /// 广播给所有 Watch 订阅。跨连接推送绝不能阻塞广播方（采样线程、
+    /// Supervisor 的读任务）：队列满就丢——快照下一轮（≤2 秒）补上，
+    /// 输出/日志丢弃并计数，连续丢超阈值的客户端由写泵主动断开。
     fn broadcast(&self, ev: &Event) {
         let line = match encode_line(ev) {
             Some(line) => line,
             None => return,
         };
+        let droppable = !matches!(ev, Event::Snapshot(_));
         let mut subs = self.lock();
         subs.retain(|_, entry| match entry.kind {
-            SubKind::Watch => entry.tx.send(line.clone()).is_ok(),
+            SubKind::Watch => {
+                entry.pump.push_broadcast(line.clone(), droppable);
+                !entry.pump.is_disconnected()
+            }
             SubKind::LogsFollow { .. } => true,
         });
     }
@@ -142,6 +162,13 @@ impl WatchRegistry {
     }
 
     /// 通知跟随该键的订阅：流程结束（托管进程退出）。
+    ///
+    /// **已知限制（同键多实例按键粒度）**：Done 事件、退出码记录和这里
+    /// 的通知都按服务键，不区分实例。同键两个实例 A、B 都有 CLI run 在等
+    /// 时，A 先退场会触发键级的 Done（B 的 CLI 也收得到）和 exits 写入；
+    /// B 的 CLI 靠 200 毫秒的 ExitStatus 轮询兜底分辨「自己这轮还没退」，
+    /// 最终仍按 B 的真实退出码退出，但期间会收到一次早到的 Done。按实例
+    /// 区分事件要改协议（事件带实例序号），本版不改行为，仅在此记录。
     fn push_done(&self, key: &str) {
         self.push_filtered(
             key,
@@ -151,7 +178,7 @@ impl WatchRegistry {
         );
     }
 
-    /// 把事件推给跟随该键的订阅，send 失败的顺手剔除。
+    /// 把事件推给跟随该键的订阅，队列已断的顺手剔除。
     fn push_filtered(&self, key: &str, ev: &Event) {
         let line = match encode_line(ev) {
             Some(line) => line,
@@ -159,7 +186,10 @@ impl WatchRegistry {
         };
         let mut subs = self.lock();
         subs.retain(|_, entry| match &entry.kind {
-            SubKind::LogsFollow { id } if id == key => entry.tx.send(line.clone()).is_ok(),
+            SubKind::LogsFollow { id } if id == key => {
+                entry.pump.push_broadcast(line.clone(), true);
+                !entry.pump.is_disconnected()
+            }
             _ => true,
         });
     }
@@ -232,13 +262,14 @@ impl OpsBackend {
             .name("psmate-idle".to_string())
             .spawn(move || loop {
                 std::thread::sleep(IDLE_CHECK);
+                let idle_after = idle_exit_after();
                 let idle = backend.registry.subscriber_count() == 0
                     && backend.sup.all().is_empty()
-                    && backend.lock_last_request().elapsed() > IDLE_EXIT_AFTER;
+                    && backend.lock_last_request().elapsed() > idle_after;
                 if idle {
                     tracing::info!(
                         "无客户端连接、无托管进程，空闲满 {} 秒，守护进程退出",
-                        IDLE_EXIT_AFTER.as_secs()
+                        idle_after.as_secs()
                     );
                     let _ = backend.store.flush();
                     std::process::exit(0);
@@ -306,8 +337,8 @@ impl OpsBackend {
             out.emit(Event::Snapshot(Box::new(snap)))
                 .map_err(|err| internal(format!("推送快照失败：{err}")))?;
         }
-        if let Some(tx) = ctx.events {
-            self.registry.add_watch(tx);
+        if let Some(pump) = ctx.events {
+            self.registry.add_watch(pump);
         }
         Ok(ResponseData::Done)
     }
@@ -341,14 +372,16 @@ impl OpsBackend {
     }
 
     fn stop(&self, id: &str) -> Result<ResponseData, ApiError> {
-        // 托管的走 Supervisor::terminate（R-10 全套：只停自己 spawn 的那棵
-        // 进程树）。找最新实例即可——同键多实例由 id 编号区分，CLI 传来的
-        // 裸键对应最新实例。
-        if self.sup.get(id).is_some() {
+        // 托管的走 Supervisor（R-10 全套：只停自己 spawn 的那棵进程树）。
+        // 裸键停最新实例；`键-2` 这类多实例后缀 id 先在 Supervisor 的运行
+        // 表里按 engine 的编号规则定位对应实例——不能走观察路径：那边的
+        // start_secs 是从快照毫秒推的，秒边界上会错位误 NotFound（Task 15
+        // 台账 Deferred ④）。解析不到（不是托管或实例已退）再走观察路径。
+        if let Some(run_id) = self.sup.resolve_display(id) {
             return self
                 .sup
                 .runtime()
-                .block_on(self.sup.terminate(id))
+                .block_on(self.sup.terminate_run_id(&run_id))
                 .map(|_| ResponseData::Done);
         }
         // 观察到的：从快照行拿身份，stop_observed 停止前再重核一次。
@@ -541,8 +574,8 @@ impl OpsBackend {
     ) -> Result<ResponseData, ApiError> {
         let lines = self.logs.tail(id, tail as usize);
         if follow {
-            if let Some(tx) = ctx.events {
-                self.registry.add_logs_follow(tx, id.to_string());
+            if let Some(pump) = ctx.events {
+                self.registry.add_logs_follow(pump, id.to_string());
             }
         }
         Ok(ResponseData::LogLines { lines })
@@ -551,6 +584,13 @@ impl OpsBackend {
     /// 托管服务的退出码（ExitStatus，Task 15 的 CLI run 用）：读 Supervisor
     /// 的退出记录；还没有记录（进程没退、键没见过）回 -1，即 wait_exit 的
     ///「从来没见过」语义，CLI 侧映射成操作失败。
+    ///
+    /// **已知限制（同键多实例按键粒度）**：exits 表和 Done 事件都按服务键，
+    /// 不分实例。同键 A、B 都有 CLI run 在等时，A 先退场会写 exits[key] 并
+    /// 广播键级的 Done——B 的 CLI 收到的 Done 的 id 相同，会当成自己的结束，
+    /// 问 ExitStatus 拿到的是 A 的退出码，按 A 的码提前退出。要按实例区分
+    /// 得改协议（Done/ExitStatus 带实例序号、exits 按运行 id 记），本版
+    /// 不改行为，仅在此记录（Task 15 台账 Deferred ②）。
     fn exit_status(&self, id: &str) -> Result<ResponseData, ApiError> {
         let code = self.sup.last_exit(id).map(|(code, _)| code).unwrap_or(-1);
         Ok(ResponseData::ExitCode { code })
@@ -815,15 +855,18 @@ pub fn assemble(home: &PsmateHome) -> Arc<OpsBackend> {
         let sup = Arc::clone(&sup);
         let logs = Arc::clone(&logs);
         move || {
-            sup.all()
+            // map 键用运行 id（键#序号），不能用服务键——按服务键做键会把
+            // 同键多实例折叠成一条，快照里第二行（键-2）就没了（Task 16
+            // 的 concurrent_same_spec 测试钉住）。
+            sup.all_runs()
                 .into_iter()
-                .map(|mut run| {
+                .map(|(run_id, mut run)| {
                     run.log_tail = logs
                         .tail(&run.key, LOG_TAIL_ROWS)
                         .iter()
                         .map(|line| line.text.clone())
                         .collect();
-                    (run.key.clone(), run)
+                    (run_id, run)
                 })
                 .collect::<BTreeMap<String, _>>()
         }

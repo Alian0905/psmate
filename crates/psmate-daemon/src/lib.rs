@@ -24,7 +24,6 @@ pub mod supervisor;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use psmate_proto::paths::PsmateHome;
@@ -45,12 +44,12 @@ pub struct DaemonOpts {
 
 /// 一条客户端连接的上下文。peer_pid 来自 LOCAL_PEERPID，拿不到就是 None；
 /// `events` 是这条连接的主动推送出口（Task 14 的 Watch/日志跟随订阅用）：
-/// server.rs 每条连接配一个写泵，通道里传的是编码好的 JSON 行（带换行），
-/// 应答和事件同队保序。拿不到就是 None。
+/// server.rs 每条连接配一个有界写泵（[`server::OutPump`]），应答和事件
+/// 同队保序，队列满时按策略丢可丢事件并计数，慢客户端丢到阈值主动断开。
 #[derive(Debug, Clone)]
 pub struct ConnCtx {
     pub peer_pid: Option<i32>,
-    pub events: Option<Sender<String>>,
+    pub events: Option<Arc<server::OutPump>>,
 }
 
 /// 连接内的主动推送出口：把 [`Event`] 编码成一行写到同一条 socket。

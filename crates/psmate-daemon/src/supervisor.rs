@@ -262,19 +262,55 @@ impl Supervisor {
         latest_by_key(&inner.runs, key).map(|(_, entry)| entry.run.clone())
     }
 
-    /// 当前全部活行的快照：每个服务键取最新实例，按键排序。
+    /// 当前全部活行：每个运行实例一条（同键多实例各占一条，不折叠——
+    /// Task 16 起快照要能同时列出同键的两个实例并挂 Duplicate），同键按
+    /// 启动时间升序、不同键按服务键排序。
     pub fn all(&self) -> Vec<ManagedRun> {
         let inner = self.lock();
-        let mut latest: BTreeMap<&str, &ManagedRun> = BTreeMap::new();
-        for entry in inner.runs.values() {
-            match latest.get(entry.run.key.as_str()) {
-                Some(old) if old.started_at_ms >= entry.run.started_at_ms => {}
-                _ => {
-                    latest.insert(entry.run.key.as_str(), &entry.run);
+        let mut runs: Vec<&RunEntry> = inner.runs.values().collect();
+        runs.sort_by_key(|entry| (entry.run.key.clone(), entry.run.started_at_ms, entry.seq));
+        runs.into_iter().map(|entry| entry.run.clone()).collect()
+    }
+
+    /// 全部活行连同运行 id（`键#序号`）：managed_provider 组 map 用，
+    /// map 键必须是运行 id——按服务键做键会把同键多实例折叠掉。
+    pub fn all_runs(&self) -> Vec<(String, ManagedRun)> {
+        let inner = self.lock();
+        inner
+            .runs
+            .iter()
+            .map(|(run_id, entry)| (run_id.clone(), entry.run.clone()))
+            .collect()
+    }
+
+    /// 把对外的显示 id 解析成运行表条目 id（`键#序号`）。裸键 ⇒ 最新实例
+    /// （原行为）；`键-N`（N≥2）⇒ 活行里启动第 N 早的那个实例（engine 的
+    /// 编号规则：活行在前、启动早在前，第 N 行是 `<键>-N`）。解析不到
+    ///（没有活实例、后缀越界）返回 None，调用方走观察路径。
+    ///
+    /// 注意 engine 的编号把停止行也算进位次，这里只看活行：同键既有停止行
+    /// 又有多个活行时显示位次会和这里的序位差一——这类组合以 `psmate ls`
+    /// 的实际 id 为准，不做兜底。
+    pub fn resolve_display(&self, display_id: &str) -> Option<String> {
+        let inner = self.lock();
+        if let Some((base, suffix)) = display_id.rsplit_once('-') {
+            if let Ok(n) = suffix.parse::<usize>() {
+                if n >= 2 && !base.is_empty() {
+                    let mut runs: Vec<(&String, &RunEntry)> = inner
+                        .runs
+                        .iter()
+                        .filter(|(_, entry)| entry.run.key == base)
+                        .collect();
+                    runs.sort_by_key(|(_, entry)| (entry.run.started_at_ms, entry.seq));
+                    let index = n.checked_sub(1)?;
+                    return runs
+                        .into_iter()
+                        .nth(index)
+                        .map(|(run_id, _)| run_id.clone());
                 }
             }
         }
-        latest.values().map(|run| (*run).clone()).collect()
+        latest_by_key(&inner.runs, display_id).map(|(run_id, _)| run_id.clone())
     }
 
     /// 停止（R-10）：SIGTERM 整组（含孙进程），5 秒没退 SIGKILL 整组；返回前
@@ -288,18 +324,32 @@ impl Supervisor {
     /// KILL → 有限等待 watch_exit 收尾（写 exits、删行、hook），等不到再
     /// 兜底自己收尾。
     pub async fn terminate(&self, key: &str) -> Result<(), ApiError> {
+        let run_id = {
+            let inner = self.lock();
+            latest_by_key(&inner.runs, key).map(|(run_id, _)| run_id.clone())
+        };
+        let Some(run_id) = run_id else {
+            return Err(ApiError::new(ErrorCode::NotFound));
+        };
+        self.terminate_run_id(&run_id).await
+    }
+
+    /// 按运行 id（`键#序号`，[`Self::resolve_display`] 的产物）停一个具体
+    /// 实例。语义同 [`Self::terminate`]：SIGTERM 整组 → 宽限 → SIGKILL，
+    /// 等退出感知收尾。找不到这个运行 id ⇒ `NotFound`。
+    pub async fn terminate_run_id(&self, run_id: &str) -> Result<(), ApiError> {
         let target = {
             let inner = self.lock();
-            latest_by_key(&inner.runs, key).map(|(run_id, entry)| {
+            inner.runs.get(run_id).map(|entry| {
                 (
-                    run_id.clone(),
+                    entry.run.key.clone(),
                     entry.run.pgid,
                     entry.run.pid,
                     entry.run.start_secs,
                 )
             })
         };
-        let Some((run_id, pgid, pid, start_secs)) = target else {
+        let Some((key, pgid, pid, start_secs)) = target else {
             return Err(ApiError::new(ErrorCode::NotFound));
         };
 
@@ -332,7 +382,7 @@ impl Supervisor {
         // 是 wait 拿到的真实值。有限轮询 runs 表等它；等不到才兜底。
         let deadline = Instant::now() + EXIT_REAP_WAIT;
         loop {
-            if !self.lock().runs.contains_key(&run_id) {
+            if !self.lock().runs.contains_key(run_id) {
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -357,8 +407,8 @@ impl Supervisor {
         );
         let handled = {
             let mut inner = self.lock();
-            if inner.runs.remove(&run_id).is_some() {
-                inner.exits.insert(key.to_string(), (code, now_ms()));
+            if inner.runs.remove(run_id).is_some() {
+                inner.exits.insert(key.clone(), (code, now_ms()));
                 true
             } else {
                 false
@@ -371,7 +421,7 @@ impl Supervisor {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .clone();
             if let Some(hook) = hook {
-                hook(key, code);
+                hook(&key, code);
             }
         }
         Ok(())

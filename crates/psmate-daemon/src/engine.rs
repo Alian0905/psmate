@@ -291,11 +291,24 @@ impl Engine {
         // 重启后更没有 ManagedRun 可言——state 里托管过、这一轮又没有行的
         // 键，统一从 ManagedSpec 恢复（AC-10：重启后在"已停止"里，能一键
         // 启动）。本轮已有行（活行、exited 行）的键跳过，避免重复。
+        //
+        // 「有行」的判定按实例对：state 记的 last_pid 是最后一轮 spawn 的
+        // 实例，快照里同键还有**别的**实例活着时（同键连跑两次、第二个
+        // 退出，Task 16 的同端口冲突测试），退出的那个也要有自己的失败行
+        // （编号成 `键-2`）。行上的 pid 对不上 last_pid 就不算覆盖；
+        // 已停止/失败的行（上面 exited 造的）也算覆盖，防止造重。last_pid
+        // 没记的旧状态按老语义：键上有行就算覆盖。
         for (key, meta) in &state.services {
             let Some(spec) = meta.managed.as_ref() else {
                 continue;
             };
-            if rows.iter().any(|row| row.id == *key) {
+            let covered = match spec.last_pid {
+                Some(last_pid) => rows
+                    .iter()
+                    .any(|row| row.id == *key && (row.pid == Some(last_pid) || is_settled(row))),
+                None => rows.iter().any(|row| row.id == *key),
+            };
+            if covered {
                 continue;
             }
             rows.push(stopped_row(key, spec, last_rows.get(key)));
@@ -310,6 +323,14 @@ impl Engine {
             }
             if let Some(meta) = meta {
                 apply_meta(&mut row, meta);
+                // 守护进程崩溃或 --force 停机后重新拉起：进程还活着、本轮
+                // 没有监督条目，观察行的 id 和 state 里托管过的键对上号
+                // ⇒ 仍然可重启/启动（R-8「托管过的」：ManagedSpec 里的
+                // argv/cwd/env 足够重新拉起）。Task 16 的 daemon 崩溃/
+                // 重启测试钉住。
+                if meta.managed.is_some() && !row.managed {
+                    row.restartable = true;
+                }
             }
             kept.push(row);
         }

@@ -1,7 +1,9 @@
 //! 找到并拉起守护进程，然后连上它。
 //!
-//! 拉起的一方只负责 spawn，不等它就绪成独立会话——守护进程自己
-//! `setsid` 并把标准流接空，那是 psmate-daemon（Task 10）的职责。
+//! 拉起的一方只负责 spawn（带 `--detach`），成不成独立会话由守护进程
+//! 自己完成——fork + `setsid` + 标准流接空是 psmate-daemon（Task 10）
+//! 的职责。带 `--detach` 是必须的：不带的话 daemon 会留在调用方的前台
+//! 进程组里，终端 Ctrl-C 会被一起带走（Task 16 修的缺陷）。
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -22,12 +24,19 @@ const WAIT_STEP: Duration = Duration::from_millis(100);
 /// （`$PSMATE_DAEMON_PATH` → 和自己同目录 → /Applications/PSMate.app），
 /// 带上 `PSMATE_HOME` 启动，然后每 [`WAIT_STEP`] 重连一次，最多等 [`WAIT_TOTAL`]。
 /// 二进制找不到、启动失败、超时，都报 [`ErrorCode::DaemonUnavailable`]。
+///
+/// 拉起时带 `--detach`（Task 16 修的缺陷）：daemon 自己 fork + setsid
+/// 自立门户，不在调用方的前台进程组里——终端里 Ctrl-C `psmate run` 时
+/// SIGINT 发给整个前台进程组，没有这一步 daemon 会被一起带走，服务的
+/// 停止请求根本送不到。daemon 不在就绪前失败也不影响本函数：重连超时
+/// 按原路报 daemon_unavailable。
 pub fn ensure_daemon(home: &PsmateHome) -> Result<UdsClient, ApiError> {
     if let Ok(client) = UdsClient::connect(&home.socket_path()) {
         return Ok(client);
     }
     let bin = daemon_binary_path()?;
     let spawned = Command::new(&bin)
+        .arg("--detach")
         .env("PSMATE_HOME", home.root().as_os_str())
         .stdin(Stdio::null())
         .stdout(Stdio::null())

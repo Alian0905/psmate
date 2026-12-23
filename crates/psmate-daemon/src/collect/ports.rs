@@ -93,12 +93,16 @@ pub fn parse_lsof_fd(text: &str) -> OutputTarget {
 }
 
 /// n 行的值到目标类型：`->0x…`（pipe/socket 指针）⇒ 管道；`/dev/ttys*` ⇒
-/// 终端；其余路径（含 /dev/null）⇒ 文件。
+/// 终端；其余路径（含 /dev/null）⇒ 文件；空值 ⇒ 拿不到（对端已关的管道
+/// lsof 给不出名字，不能当空路径文件——Task 16 的守护进程崩溃测试里，
+/// 孤儿服务的输出管道正是这种）。
 fn fd_target(value: &str) -> OutputTarget {
     if value.starts_with("->") {
         OutputTarget::Pipe
     } else if value.starts_with("/dev/ttys") {
         OutputTarget::Tty
+    } else if value.is_empty() {
+        OutputTarget::Unknown
     } else {
         OutputTarget::File(PathBuf::from(value))
     }
