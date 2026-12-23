@@ -57,6 +57,11 @@ impl TestEnv {
         &self.root
     }
 
+    /// 用例名（测试标记 `PSMATE_TEST_ID` 的后缀）。
+    pub fn case_name(&self) -> &str {
+        &self.case
+    }
+
     /// run 目录。
     pub fn run_dir(&self) -> PathBuf {
         self.root.join("run")

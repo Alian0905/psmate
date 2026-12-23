@@ -92,6 +92,7 @@ for _ in range(100):
         cwd: env.root().to_path_buf(),
         env: path_env("log-flood"),
         name: Some("flood".to_string()),
+        launcher: None,
     };
     let run = sup
         .spawn(spec, Arc::new(NoopSink))

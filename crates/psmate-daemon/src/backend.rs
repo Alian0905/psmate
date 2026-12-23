@@ -1,0 +1,867 @@
+//! 控制操作的落地（Task 14）：每个 [`Request`] 变体接上真实的实现——
+//! 采样快照（List/Watch）、托管启停（Run/Stop/Start/Restart，Task 13 的
+//! Supervisor）、日志（Logs，Task 13 的 LogStore）、孤儿回收（Task 14 的
+//! ops）、元数据和设置（StateStore）、停机与空闲退出。
+//!
+//! 同步世界的接线约定（Task 10 的 accept 循环保持同步）：async 的操作
+//! （spawn/terminate/stop_observed）用 Supervisor 内部 runtime `block_on`
+//! 驱动；采样循环在独立线程跑，快照和进程表落在 [`Shared`] 槽里供各请求读。
+//!
+//! 隐私红线（全局约束）：Run 请求的完整环境变量只在内存里用于子进程，
+//! 写进 state 的 `ManagedSpec.env` 必须先过白名单（[`filter_env`]；core
+//! parse 时还有一道，双保险）。测试 `run_env_whitelist_persisted` 钉死。
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc as std_mpsc;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use psmate_core::model::ProcTable;
+use psmate_core::state::ManagedSpec;
+use psmate_proto::paths::PsmateHome;
+use psmate_proto::types::{
+    ApiError, ErrorCode, Group, Launcher, Level, LogLine, Service, Settings, Snapshot, Stream,
+};
+use psmate_proto::wire::{Event, GroupAction, Request, ResponseData};
+
+use crate::collect::SysCollector;
+use crate::engine::Engine;
+use crate::logs::LogStore;
+use crate::ops::{self, Signal, Stopped};
+use crate::sampling::SamplingLoop;
+use crate::state_store::StateStore;
+use crate::supervisor::{OutputSink, RunSpec, Supervisor};
+use crate::{Backend, ConnCtx, EventSink};
+
+/// 有 Watch（界面）连着时的采样间隔（定稿第 7 节）。
+pub const WATCH_INTERVAL: Duration = Duration::from_secs(2);
+/// 没有 Watch 时的采样间隔。
+pub const IDLE_INTERVAL: Duration = Duration::from_secs(10);
+/// 停止的宽限：SIGTERM 之后等 5 秒再 SIGKILL（定稿 R-10）。
+pub const STOP_GRACE: Duration = Duration::from_secs(5);
+/// 空闲退出的门槛：无 Watch/订阅连接、无托管进程、距最后一次请求满
+/// 60 秒（定稿第 5 节守护进程生死；Task 16 的 daemon_exits_after_idle）。
+pub const IDLE_EXIT_AFTER: Duration = Duration::from_secs(60);
+/// 空闲检查的巡检间隔。
+const IDLE_CHECK: Duration = Duration::from_secs(5);
+/// Shutdown 应答写出去之后留的退出缓冲。
+const SHUTDOWN_EXIT_DELAY: Duration = Duration::from_millis(200);
+/// 托管行日志尾巴的行数（Engine 拿它跑端口被占提示）。
+const LOG_TAIL_ROWS: usize = 50;
+/// 首轮未完成时 List/Watch/Stop 等请求等它的上限：稳态一轮不到 1 秒，
+/// 外部命令超时的最坏组合也在 3 秒内。
+const FIRST_SAMPLE_WAIT: Duration = Duration::from_secs(3);
+
+/// 最近一轮快照的槽位类型：采样线程写，各请求读。
+type SnapshotSlot = Arc<Mutex<Option<Snapshot>>>;
+/// 最近一轮进程表的槽位类型：SamplingLoop 每轮 tick 填（见 sampling.rs），
+/// 停止身份核对和 Run 的归属判定读。
+type TableSlot = Arc<Mutex<Option<ProcTable>>>;
+
+/// 一个推送订阅：一条连接的出口（编码好的 JSON 行通道）加上它订的内容。
+/// 连接断开不需要显式注销——广播时 send 失败（收端已 drop）就把它从表里
+/// 剔除。
+struct SubEntry {
+    tx: std_mpsc::Sender<String>,
+    kind: SubKind,
+}
+
+enum SubKind {
+    /// Watch：收快照、托管输出、退出事件。
+    Watch,
+    /// 日志跟随：只收该键的 Log / Done。
+    LogsFollow { id: String },
+}
+
+/// Watch / 日志跟随的订阅注册表。
+pub struct WatchRegistry {
+    next_id: AtomicU64,
+    subs: Mutex<HashMap<u64, SubEntry>>,
+}
+
+impl WatchRegistry {
+    fn new() -> WatchRegistry {
+        WatchRegistry {
+            next_id: AtomicU64::new(1),
+            subs: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// 注册一个 Watch 订阅，返回订阅号。
+    fn add_watch(&self, tx: std_mpsc::Sender<String>) -> u64 {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        self.lock().insert(
+            id,
+            SubEntry {
+                tx,
+                kind: SubKind::Watch,
+            },
+        );
+        id
+    }
+
+    /// 注册一个日志跟随订阅（连接断开靠 send 失败剔除）。
+    fn add_logs_follow(&self, tx: std_mpsc::Sender<String>, id: String) -> u64 {
+        let token = self.next_id.fetch_add(1, Ordering::Relaxed);
+        self.lock().insert(
+            token,
+            SubEntry {
+                tx,
+                kind: SubKind::LogsFollow { id },
+            },
+        );
+        token
+    }
+
+    /// 广播给所有 Watch 订阅；send 失败的（连接已断）顺手剔除。
+    fn broadcast(&self, ev: &Event) {
+        let line = match encode_line(ev) {
+            Some(line) => line,
+            None => return,
+        };
+        let mut subs = self.lock();
+        subs.retain(|_, entry| match entry.kind {
+            SubKind::Watch => entry.tx.send(line.clone()).is_ok(),
+            SubKind::LogsFollow { .. } => true,
+        });
+    }
+
+    /// 推一批日志给跟随该键的订阅。
+    fn push_log_lines(&self, key: &str, lines: &[LogLine]) {
+        if lines.is_empty() {
+            return;
+        }
+        self.push_filtered(
+            key,
+            &Event::Log {
+                id: key.to_string(),
+                lines: lines.to_vec(),
+            },
+        );
+    }
+
+    /// 通知跟随该键的订阅：流程结束（托管进程退出）。
+    fn push_done(&self, key: &str) {
+        self.push_filtered(
+            key,
+            &Event::Done {
+                id: key.to_string(),
+            },
+        );
+    }
+
+    /// 把事件推给跟随该键的订阅，send 失败的顺手剔除。
+    fn push_filtered(&self, key: &str, ev: &Event) {
+        let line = match encode_line(ev) {
+            Some(line) => line,
+            None => return,
+        };
+        let mut subs = self.lock();
+        subs.retain(|_, entry| match &entry.kind {
+            SubKind::LogsFollow { id } if id == key => entry.tx.send(line.clone()).is_ok(),
+            _ => true,
+        });
+    }
+
+    /// 当前订阅数（Watch + 日志跟随），空闲退出判断用。
+    fn subscriber_count(&self) -> usize {
+        self.lock().len()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HashMap<u64, SubEntry>> {
+        match self.subs.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+}
+
+/// 事件编码成一行；失败（协议类型的 bug）记日志返回 None。
+fn encode_line(ev: &Event) -> Option<String> {
+    match psmate_proto::wire::encode(ev) {
+        Ok(line) => Some(line),
+        Err(err) => {
+            tracing::error!("事件编码失败（协议类型 bug）：{err}");
+            None
+        }
+    }
+}
+
+/// 托管输出行的出口：Supervisor 每读一行回调一次。Watch 连接收
+/// `Event::Output`，日志跟随的连接收 `Event::Log`（存储在 Supervisor 里
+/// 已经做完，这里只管推送）。
+struct ManagedSink {
+    registry: Arc<WatchRegistry>,
+}
+
+impl OutputSink for ManagedSink {
+    fn line(&self, key: &str, stream: Stream, text: &str) {
+        self.registry.broadcast(&Event::Output {
+            id: key.to_string(),
+            stream,
+            text: text.to_string(),
+        });
+        let line = LogLine {
+            t_ms: now_ms(),
+            level: psmate_core::hints::level_of(text),
+            text: text.to_string(),
+        };
+        self.registry.push_log_lines(key, &[line]);
+    }
+}
+
+/// 控制操作的后端：组装见 [`assemble`]。
+pub struct OpsBackend {
+    sup: Arc<Supervisor>,
+    logs: Arc<LogStore>,
+    store: Arc<StateStore>,
+    snapshot_slot: SnapshotSlot,
+    table_slot: TableSlot,
+    registry: Arc<WatchRegistry>,
+    last_request: Mutex<Instant>,
+    sig: Arc<dyn Signal>,
+}
+
+impl OpsBackend {
+    /// 空闲退出巡检线程：无订阅连接、无托管进程、距最后一次请求满
+    /// [`IDLE_EXIT_AFTER`] ⇒ flush + 退出。
+    fn spawn_idle_watcher(self: &Arc<Self>) {
+        let backend = Arc::clone(self);
+        let spawned = std::thread::Builder::new()
+            .name("psmate-idle".to_string())
+            .spawn(move || loop {
+                std::thread::sleep(IDLE_CHECK);
+                let idle = backend.registry.subscriber_count() == 0
+                    && backend.sup.all().is_empty()
+                    && backend.lock_last_request().elapsed() > IDLE_EXIT_AFTER;
+                if idle {
+                    tracing::info!(
+                        "无客户端连接、无托管进程，空闲满 {} 秒，守护进程退出",
+                        IDLE_EXIT_AFTER.as_secs()
+                    );
+                    let _ = backend.store.flush();
+                    std::process::exit(0);
+                }
+            });
+        if let Err(err) = spawned {
+            tracing::warn!("空闲巡检线程起不来（{err}），守护进程不会自动退出");
+        }
+    }
+
+    fn lock_last_request(&self) -> MutexGuard<'_, Instant> {
+        match self.last_request.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    fn handle_inner(
+        &self,
+        req: Request,
+        ctx: ConnCtx,
+        out: &mut dyn EventSink,
+    ) -> Result<ResponseData, ApiError> {
+        match req {
+            Request::List => self.list(),
+            Request::Watch => self.watch(ctx, out),
+            Request::Stop { id } => self.stop(&id),
+            Request::Start { id } => self.start(&id),
+            Request::Restart { id } => self.restart(&id),
+            Request::Run {
+                argv,
+                cwd,
+                env,
+                name,
+            } => self.run(argv, cwd, env, name, ctx.peer_pid),
+            Request::Logs { id, tail, follow } => self.logs_req(&id, tail, follow, ctx),
+            Request::CleanupOrphans => self.cleanup_orphans(),
+            Request::SetMeta {
+                id,
+                name,
+                category,
+                group_id,
+            } => self.set_meta(&id, name, category, group_id),
+            Request::Ignore { id, ignored } => self.ignore(&id, ignored),
+            Request::Groups { action } => self.groups(action),
+            Request::GetSettings => Ok(ResponseData::Settings(self.store.get().settings)),
+            Request::SetSettings { settings } => self.set_settings(settings),
+            Request::Shutdown { stop_services } => self.shutdown(stop_services),
+        }
+    }
+
+    fn list(&self) -> Result<ResponseData, ApiError> {
+        match self.wait_snapshot(FIRST_SAMPLE_WAIT) {
+            Some(snap) => Ok(ResponseData::Snapshot(Box::new(snap))),
+            None => Err(internal(
+                "首轮采样迟迟未完成（internal），稍后再试".to_string(),
+            )),
+        }
+    }
+
+    /// Watch：先把当前快照推出去（不然界面要等下一轮），再注册后续推送。
+    fn watch(&self, ctx: ConnCtx, out: &mut dyn EventSink) -> Result<ResponseData, ApiError> {
+        if let Some(snap) = self.wait_snapshot(FIRST_SAMPLE_WAIT) {
+            out.emit(Event::Snapshot(Box::new(snap)))
+                .map_err(|err| internal(format!("推送快照失败：{err}")))?;
+        }
+        if let Some(tx) = ctx.events {
+            self.registry.add_watch(tx);
+        }
+        Ok(ResponseData::Done)
+    }
+
+    /// 等当前快照（首轮在采样线程里跑；稳态一轮不到 1 秒，3 秒上限兜住
+    /// 外部命令超时的最坏情况）。
+    fn wait_snapshot(&self, limit: Duration) -> Option<Snapshot> {
+        let deadline = Instant::now() + limit;
+        loop {
+            if let Some(snap) = self.snapshot() {
+                return Some(snap);
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn wait_table(&self, limit: Duration) -> Option<ProcTable> {
+        let deadline = Instant::now() + limit;
+        loop {
+            if let Some(table) = self.table_snapshot() {
+                return Some(table);
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn stop(&self, id: &str) -> Result<ResponseData, ApiError> {
+        // 托管的走 Supervisor::terminate（R-10 全套：只停自己 spawn 的那棵
+        // 进程树）。找最新实例即可——同键多实例由 id 编号区分，CLI 传来的
+        // 裸键对应最新实例。
+        if self.sup.get(id).is_some() {
+            return self
+                .sup
+                .runtime()
+                .block_on(self.sup.terminate(id))
+                .map(|_| ResponseData::Done);
+        }
+        // 观察到的：从快照行拿身份，stop_observed 停止前再重核一次。
+        let row = self.row_by_id(id)?;
+        // Docker 容器的停止是计划③ Task 5 的事（docker stop + 容器身份
+        // 核对），本任务先按 NotManaged 拒绝。
+        if row.launcher == Launcher::Docker {
+            return Err(ApiError {
+                code: ErrorCode::NotManaged,
+                message: "Docker 容器暂不能从这里停止（not_managed）。先用 docker stop 停它，PSMate 的容器接管在后续版本提供。".to_string(),
+            });
+        }
+        let pid = row.pid.ok_or_else(|| ApiError::new(ErrorCode::NotFound))?;
+        let start_secs = (row.started_at_ms.max(0) as u64) / 1000;
+        let table = self
+            .wait_table(FIRST_SAMPLE_WAIT)
+            .ok_or_else(|| internal("进程表迟迟未就绪（internal），稍后再试".to_string()))?;
+        match self.sup.runtime().block_on(ops::stop_observed(
+            &table,
+            pid,
+            start_secs,
+            self.sig.as_ref(),
+            STOP_GRACE,
+        ))? {
+            Stopped::NotFound => Err(ApiError::new(ErrorCode::NotFound)),
+            Stopped::Terminated | Stopped::Killed => Ok(ResponseData::Done),
+        }
+    }
+
+    fn start(&self, id: &str) -> Result<ResponseData, ApiError> {
+        let spec = self.managed_spec(id)?;
+        if self.sup.get(id).is_some() {
+            return Err(ApiError {
+                code: ErrorCode::InvalidArgument,
+                message: format!(
+                    "这个服务已经在跑（invalid_argument）。要重启请用 psmate restart {id}。"
+                ),
+            });
+        }
+        self.launch(spec, None)?;
+        Ok(ResponseData::Done)
+    }
+
+    fn restart(&self, id: &str) -> Result<ResponseData, ApiError> {
+        // 先查 ManagedSpec 再动进程：NotManaged 的绝不能先停人家的进程。
+        let spec = self.managed_spec(id)?;
+        // 先确认不在跑：在跑就停掉旧实例（重启语义），停完再按原规格起。
+        if self.sup.get(id).is_some() {
+            self.sup.runtime().block_on(self.sup.terminate(id))?;
+        }
+        self.launch(spec, None)?;
+        Ok(ResponseData::Done)
+    }
+
+    /// 托管的启动规格；state 里没有 ⇒ NotManaged（IDE 或终端直接启动的，
+    /// 拿不到完整启动环境，重启出来的不是原来那个服务）。
+    fn managed_spec(&self, id: &str) -> Result<ManagedSpec, ApiError> {
+        self.store
+            .get()
+            .services
+            .get(id)
+            .and_then(|meta| meta.managed.clone())
+            .ok_or_else(|| ApiError {
+                code: ErrorCode::NotManaged,
+                message: "这个服务不是 psmate 启动的（not_managed）。IDE 或终端直接启动的，拿不到完整启动环境，重启只对 psmate run 启动过的服务开放。".to_string(),
+            })
+    }
+
+    /// 按 ManagedSpec 托管启动（Start/Restart）。ManagedSpec.env 只有白名单
+    /// 键——这正是重启必须托管过的原因：完整环境只存在当初 Run 的那一次。
+    /// 服务键由 spawn 按 argv/cwd 重算（name 走 spec_name 推导），托管过的
+    /// 同规格服务得到同一个键。
+    ///
+    /// **已知限制（Run(name=Some) 的重启键漂移）**：ManagedSpec 是 core 接口、
+    /// 没有 name 字段，Start/Restart 只能按 argv/cwd 重推服务名。因此
+    /// `psmate run --name foo -- sleep 30`（键按 foo 算）重启时会得到按
+    /// sleep 算的**另一个键**，影响面有三：
+    /// 1. 列表里旧 foo 键的条目（改名、分组等元数据挂在旧键上）不再对应
+    ///    新实例，按旧键看不到新进程；
+    /// 2. state.services 里旧键的 ManagedSpec 残留（last_pid 等过期），
+    ///    新键下另起一份；
+    /// 3. 连续 Restart 的第二个请求按旧键查活行——新实例在新键下，旧键
+    ///    已无活行可停，会**直接再 spawn 一份**，同键实例累积（R-9 场景）。
+    ///
+    /// name=None（CLI 默认）不受影响：argv 决定键，同规格同键。
+    fn launch(&self, spec: ManagedSpec, name: Option<String>) -> Result<(), ApiError> {
+        let run_spec = RunSpec {
+            argv: spec.argv.clone(),
+            cwd: spec.cwd.clone(),
+            env: spec.env.clone(),
+            name,
+            launcher: None,
+        };
+        let sink = Arc::new(ManagedSink {
+            registry: Arc::clone(&self.registry),
+        });
+        let run = self
+            .sup
+            .runtime()
+            .block_on(self.sup.spawn(run_spec, sink))?;
+        // ManagedSpec.env 本来就只有白名单键，再过一道是幂等的。
+        let env_for_state = filter_env(&spec.env);
+        self.record_spawn(
+            &run.key,
+            spec.argv,
+            spec.cwd,
+            env_for_state,
+            run.pid,
+            run.start_secs,
+        );
+        Ok(())
+    }
+
+    /// 托管启动（Run）。完整环境只在内存里用于子进程；落盘前过白名单。
+    /// 归属用连接方 pid 判定：谁让 psmate 起的它。
+    fn run(
+        &self,
+        argv: Vec<String>,
+        cwd: std::path::PathBuf,
+        env: BTreeMap<String, String>,
+        name: Option<String>,
+        peer_pid: Option<i32>,
+    ) -> Result<ResponseData, ApiError> {
+        // 归属拿不到就 None（首轮未完成、连接方进程不在表里），显示兜底。
+        let launcher = peer_pid.and_then(|pid| {
+            let table = self.table_snapshot()?;
+            let proc_ = table.get(pid)?;
+            Some(psmate_core::launcher::attribute(&table, proc_))
+        });
+        // 隐私红线：喂给子进程的是完整环境（内存里用），落盘的先过白名单。
+        let env_for_state = filter_env(&env);
+        let run_spec = RunSpec {
+            argv: argv.clone(),
+            cwd: cwd.clone(),
+            env,
+            name,
+            launcher,
+        };
+        let sink = Arc::new(ManagedSink {
+            registry: Arc::clone(&self.registry),
+        });
+        let run = self
+            .sup
+            .runtime()
+            .block_on(self.sup.spawn(run_spec, sink))?;
+        self.record_spawn(&run.key, argv, cwd, env_for_state, run.pid, run.start_secs);
+        Ok(ResponseData::ManagedId { id: run.key })
+    }
+
+    /// spawn 成功后的共同收尾：ManagedSpec 写进 state（last_exit 清零——
+    /// 新启动让旧的退出记录过期）+ 日志第一行启动标记。进程已经起来了，
+    /// state 写不进去（只读模式）只记日志不回滚。
+    fn record_spawn(
+        &self,
+        key: &str,
+        argv: Vec<String>,
+        cwd: std::path::PathBuf,
+        env: BTreeMap<String, String>,
+        pid: i32,
+        start_secs: u64,
+    ) {
+        if let Err(err) = self.store.update(|state| {
+            let meta = state.services.entry(key.to_string()).or_default();
+            meta.managed = Some(ManagedSpec {
+                argv: argv.clone(),
+                cwd,
+                env,
+                last_pid: Some(pid),
+                last_start_secs: Some(start_secs),
+                last_exit: None,
+                last_stopped_at_ms: None,
+            });
+            Ok(())
+        }) {
+            tracing::warn!(key, error = %err, "ManagedSpec 写不进状态文件（进程已在跑）");
+        }
+        let line = LogLine {
+            t_ms: now_ms(),
+            level: Level::Info,
+            text: format!("$ psmate run -- {}", argv.join(" ")),
+        };
+        let _ = self.logs.push(key, line.clone());
+        self.registry.push_log_lines(key, &[line]);
+    }
+
+    fn logs_req(
+        &self,
+        id: &str,
+        tail: u32,
+        follow: bool,
+        ctx: ConnCtx,
+    ) -> Result<ResponseData, ApiError> {
+        let lines = self.logs.tail(id, tail as usize);
+        if follow {
+            if let Some(tx) = ctx.events {
+                self.registry.add_logs_follow(tx, id.to_string());
+            }
+        }
+        Ok(ResponseData::LogLines { lines })
+    }
+
+    fn cleanup_orphans(&self) -> Result<ResponseData, ApiError> {
+        let snapshot = self
+            .wait_snapshot(FIRST_SAMPLE_WAIT)
+            .ok_or_else(|| internal("首轮采样迟迟未完成（internal），稍后再试".to_string()))?;
+        let table = self
+            .wait_table(FIRST_SAMPLE_WAIT)
+            .ok_or_else(|| internal("进程表迟迟未就绪（internal），稍后再试".to_string()))?;
+        let report = self.sup.runtime().block_on(ops::cleanup_orphans(
+            &snapshot,
+            &table,
+            &self.sup,
+            self.sig.as_ref(),
+            STOP_GRACE,
+        ))?;
+        Ok(ResponseData::Cleanup(report))
+    }
+
+    fn set_meta(
+        &self,
+        id: &str,
+        name: Option<String>,
+        category: Option<psmate_proto::Category>,
+        group_id: Option<String>,
+    ) -> Result<ResponseData, ApiError> {
+        self.store.update(|state| {
+            let meta = state.services.entry(id.to_string()).or_default();
+            if name.is_some() {
+                meta.name = name;
+            }
+            if category.is_some() {
+                meta.category = category;
+            }
+            if group_id.is_some() {
+                meta.group_id = group_id;
+            }
+            Ok(())
+        })?;
+        Ok(ResponseData::Done)
+    }
+
+    fn ignore(&self, id: &str, ignored: bool) -> Result<ResponseData, ApiError> {
+        self.store.update(|state| {
+            state.services.entry(id.to_string()).or_default().ignored = ignored;
+            Ok(())
+        })?;
+        Ok(ResponseData::Done)
+    }
+
+    fn groups(&self, action: GroupAction) -> Result<ResponseData, ApiError> {
+        self.store.update(|state| match action {
+            GroupAction::Create { name } => {
+                let id = new_group_id();
+                state.groups.push(Group { id, name });
+                Ok(())
+            }
+            GroupAction::Rename { id, name } => {
+                match state.groups.iter_mut().find(|g| g.id == id) {
+                    Some(group) => {
+                        group.name = name;
+                        Ok(())
+                    }
+                    None => Err(ApiError::new(ErrorCode::NotFound)),
+                }
+            }
+            GroupAction::Delete { id } => {
+                let before = state.groups.len();
+                state.groups.retain(|g| g.id != id);
+                if state.groups.len() == before {
+                    return Err(ApiError::new(ErrorCode::NotFound));
+                }
+                // 服务里的引用一起清掉（测试 delete_group_clears_it_on_services）。
+                for meta in state.services.values_mut() {
+                    if meta.group_id.as_deref() == Some(id.as_str()) {
+                        meta.group_id = None;
+                    }
+                }
+                Ok(())
+            }
+        })?;
+        let groups = self.store.get().groups;
+        Ok(ResponseData::Groups { groups })
+    }
+
+    fn set_settings(&self, settings: Settings) -> Result<ResponseData, ApiError> {
+        // 双保险：core 的 parse 在 load 时也拦（3/7/14/30），写入前先拦一次，
+        // 错误码按协议给 InvalidArgument（core 报的是 StateError::Invalid）。
+        const ALLOWED: [u32; 4] = [3, 7, 14, 30];
+        if !ALLOWED.contains(&settings.log_retention_days) {
+            return Err(ApiError {
+                code: ErrorCode::InvalidArgument,
+                message: format!(
+                    "日志保留天数只能是 3、7、14、30（invalid_argument），现在是 {}。",
+                    settings.log_retention_days
+                ),
+            });
+        }
+        self.store.update(|state| {
+            state.settings = settings;
+            Ok(())
+        })?;
+        Ok(ResponseData::Done)
+    }
+
+    fn shutdown(&self, stop_services: bool) -> Result<ResponseData, ApiError> {
+        if stop_services {
+            let keys: Vec<String> = self.sup.all().iter().map(|r| r.key.clone()).collect();
+            for key in keys {
+                if let Err(err) = self.sup.runtime().block_on(self.sup.terminate(&key)) {
+                    tracing::warn!(key, error = %err, "停机时停止托管服务失败");
+                }
+            }
+        }
+        let _ = self.store.flush();
+        // 优雅退出（socket 清理、线程收摊、Signal 处理）Task 16 打磨；这里
+        // 延迟一点退出，让 Shutdown 的应答先写出去。
+        std::thread::spawn(|| {
+            std::thread::sleep(SHUTDOWN_EXIT_DELAY);
+            tracing::info!("收到 Shutdown，守护进程退出");
+            std::process::exit(0);
+        });
+        Ok(ResponseData::Done)
+    }
+
+    // ---- 共用的小工具 ----
+
+    fn snapshot(&self) -> Option<Snapshot> {
+        self.snapshot_slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    fn table_snapshot(&self) -> Option<ProcTable> {
+        self.table_slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    /// 快照里 id 对应的行（id 已含多实例编号，直接等值匹配）。
+    fn row_by_id(&self, id: &str) -> Result<Service, ApiError> {
+        self.wait_snapshot(FIRST_SAMPLE_WAIT)
+            .ok_or_else(|| internal("首轮采样迟迟未完成（internal），稍后再试".to_string()))?
+            .services
+            .into_iter()
+            .find(|row| row.id == id)
+            .ok_or_else(|| ApiError::new(ErrorCode::NotFound))
+    }
+}
+
+impl Backend for OpsBackend {
+    fn handle(
+        &self,
+        req: Request,
+        ctx: ConnCtx,
+        out: &mut dyn EventSink,
+    ) -> Result<ResponseData, ApiError> {
+        *self.lock_last_request() = Instant::now();
+        self.handle_inner(req, ctx, out)
+    }
+}
+
+/// env 白名单过滤（隐私红线）：落盘的 `ManagedSpec.env` 只保留全局约束
+/// 白名单里的键。core 的 parse 在 load 时还有一道，这里是写入口的第一道。
+fn filter_env(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    env.iter()
+        .filter(|(key, _)| psmate_core::state::ENV_WHITELIST.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+/// 新分组的 id：时间纳秒的十六进制，进程内不重复。
+fn new_group_id() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    format!("g{nanos:x}")
+}
+
+/// 构造 Internal 错误。
+fn internal(message: String) -> ApiError {
+    ApiError {
+        code: ErrorCode::Internal,
+        message,
+    }
+}
+
+/// 当前时刻的 Unix 毫秒。
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+/// 组装真后端（main.rs 的 build_backend 调用）：状态、日志、监督者、采样
+/// 循环（首轮同步跑完再起后台线程）、退出感知 hook、空闲巡检。detach 模式
+/// 下本函数在 fork 之后才被调（fork 只复制调用线程，线程必须在 fork 后起）。
+pub fn assemble(home: &PsmateHome) -> Arc<OpsBackend> {
+    let (store, mode) = StateStore::open(home.state_file());
+    if let crate::state_store::StoreMode::ReadOnly(reason) = &mode {
+        tracing::warn!("状态文件只读：{reason}");
+    }
+    let store = Arc::new(store);
+    let logs = Arc::new(LogStore::new(
+        home.logs_dir(),
+        5 << 20,   // 日志单文件 5 MiB（定稿第 7 节）
+        200 << 20, // 日志总量 200 MiB
+        1 << 20,   // 每服务内存环形 1 MiB
+    ));
+    let sup = Arc::new(Supervisor::new(Arc::clone(&logs)));
+    let snapshot_slot: SnapshotSlot = Arc::new(Mutex::new(None));
+    let table_slot: TableSlot = Arc::new(Mutex::new(None));
+    let registry = Arc::new(WatchRegistry::new());
+    let backend = Arc::new(OpsBackend {
+        sup: Arc::clone(&sup),
+        logs: Arc::clone(&logs),
+        store: Arc::clone(&store),
+        snapshot_slot: Arc::clone(&snapshot_slot),
+        table_slot: Arc::clone(&table_slot),
+        registry: Arc::clone(&registry),
+        last_request: Mutex::new(Instant::now()),
+        sig: Arc::new(ops::RealSignal),
+    });
+
+    // 退出感知（Task 13 审查 Must-do）：托管进程自然退出时把退出码和时刻
+    // 写回 ManagedSpec、通知日志跟随的连接。停止/异常行不用专门通知
+    // Engine——活行已删、state 已更新，下一轮 ingest 自然走 stopped_row。
+    sup.set_exit_hook({
+        let registry = Arc::clone(&registry);
+        let store = Arc::clone(&store);
+        Arc::new(move |key: &str, code: i32| {
+            let _ = store.update(|state| {
+                if let Some(spec) = state
+                    .services
+                    .get_mut(key)
+                    .and_then(|meta| meta.managed.as_mut())
+                {
+                    spec.last_exit = Some(code);
+                    spec.last_stopped_at_ms = Some(now_ms());
+                }
+                Ok(())
+            });
+            registry.push_done(key);
+        })
+    });
+
+    // 采样循环：首轮同步跑（serve 开始前快照和进程表就绪），再起后台线程。
+    // 间隔策略：「有 Watch 连着 2 秒，否则 10 秒」（定稿第 7 节）。
+    let engine = Engine::new(now_ms());
+    let state_provider = {
+        let store = Arc::clone(&store);
+        move || store.get()
+    };
+    let managed_provider = {
+        let sup = Arc::clone(&sup);
+        let logs = Arc::clone(&logs);
+        move || {
+            sup.all()
+                .into_iter()
+                .map(|mut run| {
+                    run.log_tail = logs
+                        .tail(&run.key, LOG_TAIL_ROWS)
+                        .iter()
+                        .map(|line| line.text.clone())
+                        .collect();
+                    (run.key.clone(), run)
+                })
+                .collect::<BTreeMap<String, _>>()
+        }
+    };
+    let mut sampling = SamplingLoop::new(
+        SysCollector::default(),
+        engine,
+        state_provider,
+        managed_provider,
+        Arc::clone(&table_slot),
+    );
+
+    let on_snapshot = {
+        let snapshot_slot = Arc::clone(&snapshot_slot);
+        let registry = Arc::clone(&registry);
+        move |snap: &Snapshot| {
+            *snapshot_slot
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(snap.clone());
+            registry.broadcast(&Event::Snapshot(Box::new(snap.clone())));
+        }
+    };
+    let interval = {
+        let registry = Arc::clone(&registry);
+        move || {
+            if registry.subscriber_count() > 0 {
+                WATCH_INTERVAL
+            } else {
+                IDLE_INTERVAL
+            }
+        }
+    };
+    let spawned = std::thread::Builder::new()
+        .name("psmate-sampling".to_string())
+        .spawn(move || sampling.run(interval, on_snapshot));
+    match spawned {
+        Ok(_) => {}
+        Err(err) => {
+            // 采样线程起不来：永远没有快照，请求按首轮超时返回错误。
+            // 日志记清楚。
+            tracing::error!("采样线程起不起来（{err}），快照不再更新");
+        }
+    }
+
+    backend.spawn_idle_watcher();
+    tracing::info!("控制操作后端已组装");
+    backend
+}

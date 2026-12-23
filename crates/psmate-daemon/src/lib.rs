@@ -8,19 +8,23 @@
 //! 日志（logs）已落地；控制操作在 Task 14 接线，tokio 的 accept 循环也在
 //! Task 14 一并改造。
 
+pub mod backend;
 pub mod collect;
 pub mod engine;
 pub mod instance;
 pub mod logs;
+pub mod ops;
 pub mod peer;
 pub mod sampling;
 pub mod seen;
 pub mod server;
+pub mod state_store;
 pub mod supervisor;
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use psmate_proto::paths::PsmateHome;
@@ -39,10 +43,14 @@ pub struct DaemonOpts {
     pub verbose: bool,
 }
 
-/// 一条客户端连接的上下文。peer_pid 来自 LOCAL_PEERPID，拿不到就是 None。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 一条客户端连接的上下文。peer_pid 来自 LOCAL_PEERPID，拿不到就是 None；
+/// `events` 是这条连接的主动推送出口（Task 14 的 Watch/日志跟随订阅用）：
+/// server.rs 每条连接配一个写泵，通道里传的是编码好的 JSON 行（带换行），
+/// 应答和事件同队保序。拿不到就是 None。
+#[derive(Debug, Clone)]
 pub struct ConnCtx {
     pub peer_pid: Option<i32>,
+    pub events: Option<Sender<String>>,
 }
 
 /// 连接内的主动推送出口：把 [`Event`] 编码成一行写到同一条 socket。
@@ -91,8 +99,9 @@ pub enum DaemonError {
 }
 
 /// 守护进程主入口：拿单实例锁、准备 socket、进入 accept 循环，正常情况下
-/// 不返回（Task 14 加停机与空闲退出）。`opts.detach` 在这里被忽略——fork
-/// 编排在 [`detach_and_run`] 里，main 按 `--detach` 决定调用哪个。
+/// 不返回（停机走 Shutdown 请求和空闲退出，都在 backend 里）。
+/// `opts.detach` 在这里被忽略——fork 编排在 [`detach_and_run`] 里，main 按
+/// `--detach` 决定调用哪个。
 pub fn run(
     home: PsmateHome,
     opts: DaemonOpts,
@@ -126,13 +135,21 @@ fn run_inner(
 /// 就绪字节（上限 [`instance::DETACH_WAIT`]）后按结果返回退出码——收到退 0，
 /// 超时或子进程提前死掉退 1 并提示看日志。子进程失败也走非 0（fork 后的
 /// 进程里直接 exit，避免回到调用方的栈上继续执行）。
-pub fn detach_and_run(home: PsmateHome, opts: DaemonOpts, backend: Arc<dyn Backend>) -> i32 {
+///
+/// `build` 是业务后端的组装函数：**fork 之后才在子进程里调用**——fork 只
+/// 复制调用线程，采样循环、落盘线程这些后台线程必须在 fork 后起来。
+pub fn detach_and_run(
+    home: PsmateHome,
+    opts: DaemonOpts,
+    build: impl Fn(&PsmateHome) -> Arc<dyn Backend>,
+) -> i32 {
     match instance::fork_with_ready_pipe() {
         Err(err) => {
             eprintln!("守护进程 detach 失败（fork 出错）：{err}");
             1
         }
         Ok(instance::DetachRole::Child { ready_fd }) => {
+            let backend = build(&home);
             let code = match run_inner(home, opts, backend, Some(ready_fd)) {
                 Ok(()) => 0,
                 Err(err) => {

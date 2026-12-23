@@ -10,8 +10,7 @@ use std::fs::{File, OpenOptions, Permissions};
 use std::io;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use psmate_proto::paths::PsmateHome;
@@ -22,6 +21,9 @@ use crate::DaemonError;
 const READY_BYTE: u8 = b'R';
 /// detach 父进程等就绪信号的上限。
 pub const DETACH_WAIT: Duration = Duration::from_secs(5);
+/// socket 试连的超时上限：backlog 满时阻塞 connect 可能一直挂着
+///（锁文件被删 + 活监听者的组合），封顶 1 秒，超时按「连不上」处理。
+const PROBE_CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// 单实例锁的持有者：锁文件保持打开，flock 就一直有效；进程退出时内核释放。
 pub struct InstanceGuard {
@@ -79,13 +81,13 @@ pub fn acquire_lock(home: &PsmateHome) -> Result<InstanceGuard, DaemonError> {
 pub fn bind_socket(home: &PsmateHome) -> Result<std::os::unix::net::UnixListener, DaemonError> {
     let path = home.socket_path();
     if path.exists() {
-        match UnixStream::connect(&path) {
-            Ok(_probe) => {
+        match probe_connect(&path) {
+            Ok(()) => {
                 // 有活着的监听者：锁和 socket 状态矛盾，宁可不起来也不删它的 socket。
                 return Err(DaemonError::SocketLive { path });
             }
             Err(_) => {
-                // 崩溃或被 kill 留下的残骸，可以删。
+                // 崩溃或被 kill 留下的残骸（或试连超时），可以删。
                 std::fs::remove_file(&path).map_err(|source| DaemonError::Socket {
                     path: path.clone(),
                     source,
@@ -201,4 +203,108 @@ pub fn wait_ready(ready_fd: libc::c_int, timeout: Duration) -> bool {
 /// 供调用方在 detach 失败时提示日志位置。
 pub fn daemon_log_path(home: &PsmateHome) -> PathBuf {
     home.logs_dir().join("daemon.log")
+}
+
+/// 带超时的 socket 试连。非阻塞 connect 对 AF_UNIX 立即得结果（成功、
+/// ECONNREFUSED、EAGAIN）；万一返回 EINPROGRESS（理论上不该出现在
+/// AF_UNIX），用 poll 等到 [`PROBE_CONNECT_TIMEOUT`] 为止，超时按「连不上」
+/// 处理——backlog 满的活监听者会被误判为残骸并删 socket，但这个组合
+/// （锁被删 + backlog 满 + 试连恰好卡住）本身已是故障态，挂死更糟。
+fn probe_connect(path: &Path) -> io::Result<()> {
+    let (addr, addr_len) = sockaddr_un(path)?;
+    unsafe {
+        let fd = libc::socket(libc::AF_UNIX, libc::SOCK_STREAM, 0);
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // 非 POSIX 标准的 SOCK_NONBLOCK 在 macOS libc 绑定里没有，用 fcntl
+        // 设 O_NONBLOCK（connect 后面统一按非阻塞语义处理）。
+        let flags = libc::fcntl(fd, libc::F_GETFL, 0);
+        if flags < 0 || libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) < 0 {
+            let err = io::Error::last_os_error();
+            let _ = libc::close(fd);
+            return Err(err);
+        }
+        // 探针连接不管成败都立刻关掉；所有权只在本函数内，不走 Rust 句柄。
+        let result = connect_fd(fd, &addr, addr_len);
+        let _ = libc::close(fd);
+        result
+    }
+}
+
+/// 非阻塞 connect + 必要时 poll。返回 Ok 表示连上了（有活着的监听者）。
+unsafe fn connect_fd(
+    fd: libc::c_int,
+    addr: &libc::sockaddr_un,
+    addr_len: libc::socklen_t,
+) -> io::Result<()> {
+    let rc = libc::connect(
+        fd,
+        addr as *const libc::sockaddr_un as *const libc::sockaddr,
+        addr_len,
+    );
+    if rc == 0 {
+        return Ok(());
+    }
+    let err = io::Error::last_os_error();
+    if err.raw_os_error() != Some(libc::EINPROGRESS) {
+        return Err(err);
+    }
+    let mut fds = [libc::pollfd {
+        fd,
+        events: libc::POLLOUT,
+        revents: 0,
+    }];
+    let rc = libc::poll(
+        fds.as_mut_ptr(),
+        1,
+        PROBE_CONNECT_TIMEOUT.as_millis() as libc::c_int,
+    );
+    if rc <= 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("socket 试连 {} 秒没结果", PROBE_CONNECT_TIMEOUT.as_secs()),
+        ));
+    }
+    let mut so_error: libc::c_int = 0;
+    let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+    if libc::getsockopt(
+        fd,
+        libc::SOL_SOCKET,
+        libc::SO_ERROR,
+        &mut so_error as *mut _ as *mut libc::c_void,
+        &mut len,
+    ) != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    if so_error == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::from_raw_os_error(so_error))
+    }
+}
+
+/// 构造 AF_UNIX 地址；路径超长直接报错（调用方视为连不上）。
+fn sockaddr_un(path: &Path) -> io::Result<(libc::sockaddr_un, libc::socklen_t)> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+    addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    let bytes = path.as_os_str().as_bytes();
+    if bytes.len() >= addr.sun_path.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("socket 路径过长（{} 字节）", bytes.len()),
+        ));
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            bytes.as_ptr(),
+            addr.sun_path.as_mut_ptr() as *mut u8,
+            bytes.len(),
+        );
+    }
+    let len = std::mem::offset_of!(libc::sockaddr_un, sun_path) as libc::socklen_t
+        + bytes.len() as libc::socklen_t;
+    Ok((addr, len))
 }

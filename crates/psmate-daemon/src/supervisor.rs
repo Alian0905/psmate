@@ -24,6 +24,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use psmate_core::classify::strip_version_suffix;
 use psmate_core::hints::level_of;
 use psmate_core::key::service_key;
+use psmate_core::launcher::Attribution;
 use psmate_proto::types::{ApiError, ErrorCode, LogLine, Stream};
 use psmate_proto::wire::MAX_LINE_BYTES;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
@@ -39,9 +40,20 @@ const TERMINATE_GRACE: Duration = Duration::from_secs(5);
 /// SIGKILL 之后等进程消失的上限（收尸轮询用，正常远快于这个值）。
 const KILL_REAP_WAIT: Duration = Duration::from_secs(3);
 
+/// terminate 之后等退出感知（watch_exit）完成收尾的上限：进程死后它的
+/// Child::wait 立刻返回，正常毫秒级；2 秒是防卡兜底。
+const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
+
+/// terminate 轮询（进程消失、退出感知收尾）的间隔。
+const EXIT_REAP_POLL: Duration = Duration::from_millis(50);
+
 /// 托管启动的规格：完整命令行、工作目录、子进程环境（`env_clear` 之后只注入
 /// 这些）和服务名（None 时按 [`spec_name`] 从命令行推）。
-#[derive(Debug, Clone)]
+///
+/// `launcher` 是归属（谁让 psmate 起的它），Task 14 的 Run 请求用连接方
+/// pid 做 `attribute` 填进来；Start/Restart 没有这个信息，给 None。
+/// Attribution 没有 Clone/Debug，所以本结构不派生（照抄 [`ManagedRun`]
+/// 的处理）。
 pub struct RunSpec {
     /// 完整命令行，argv[0] 是程序。
     pub argv: Vec<String>,
@@ -51,6 +63,8 @@ pub struct RunSpec {
     pub env: BTreeMap<String, String>,
     /// 服务名；None 时从命令行推。
     pub name: Option<String>,
+    /// 托管服务自己的归属；None 时 Engine 用进程归属兜底。
+    pub launcher: Option<Attribution>,
 }
 
 /// 托管子进程输出行的出口。Task 14 的连接层实现它把行包成 `Event::Output`
@@ -74,10 +88,17 @@ struct SupInner {
     runs: BTreeMap<String, RunEntry>,
     /// 运行 id 序号，递增。
     next_seq: u64,
-    /// 最近的退出记录：服务键 → (归一化退出码, 退出时刻 ms)。Task 14 把它
-    /// 写回 state 的 ManagedSpec（last_exit / last_stopped_at_ms）。
+    /// 最近的退出记录：服务键 → (归一化退出码, 退出时刻 ms)。显式停止和
+    /// 自然退出（退出感知）都会写，消费方是 [`Supervisor::last_exit`] 和
+    /// Task 14 写回 state 的路径。
     exits: HashMap<String, (i32, i64)>,
 }
+
+/// 自然退出的回调：key 是服务键，code 是归一化退出码。退出感知的后台
+/// wait 任务在删完活行、写完 exits 之后调用；Task 14 用它把退出写回
+/// state 的 ManagedSpec 并推 Done 事件。回调在 tokio 后台线程上跑，
+/// 实现里不许阻塞、不许 panic。
+type ExitHook = Arc<dyn Fn(&str, i32) + Send + Sync>;
 
 /// 托管子进程的监督者。
 pub struct Supervisor {
@@ -87,7 +108,11 @@ pub struct Supervisor {
     rt: Option<tokio::runtime::Runtime>,
     /// 输出落盘（每个键一份有界日志）。
     logs: Arc<LogStore>,
-    inner: Mutex<SupInner>,
+    /// 状态表。Arc 是给退出感知的后台 wait 任务用的：它比 `&self` 活得长
+    /// （runtime 的任务），需要能独立访问状态表。
+    inner: Arc<Mutex<SupInner>>,
+    /// 自然退出回调（Task 14 注册；None 时不通知，但 exits/删行照做）。
+    hook: Mutex<Option<ExitHook>>,
 }
 
 impl Supervisor {
@@ -102,12 +127,21 @@ impl Supervisor {
         Supervisor {
             rt: Some(rt),
             logs,
-            inner: Mutex::new(SupInner {
+            inner: Arc::new(Mutex::new(SupInner {
                 runs: BTreeMap::new(),
                 next_seq: 0,
                 exits: HashMap::new(),
-            }),
+            })),
+            hook: Mutex::new(None),
         }
+    }
+
+    /// 注册自然退出回调（在 spawn 之前调用）。见 [`ExitHook`]。
+    pub fn set_exit_hook(&self, hook: ExitHook) {
+        *self
+            .hook
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
     }
 
     /// 内部 runtime 的句柄：同步世界（Task 14 的 daemon）用它 block_on
@@ -164,7 +198,7 @@ impl Supervisor {
         let pid = child.id().expect("刚 spawn 的子进程一定有 pid") as i32;
         // process_group(0)：子进程自己当组长，组 id 就是它的 pid。
         let pgid = pid;
-        let start_secs = start_secs_of(pid).unwrap_or_else(now_secs);
+        let start_secs = process_start_secs(pid).unwrap_or_else(now_secs);
         let started_at_ms = now_ms();
 
         let stdout = child.stdout.take().expect("stdout 已声明 piped");
@@ -180,22 +214,40 @@ impl Supervisor {
             start_secs,
             pgid,
             started_at_ms,
-            launcher: None,       // Task 14 用连接方 pid 补归属
+            // Task 14 的 Run 用连接方 pid 补归属。Attribution 没有 Clone，
+            // 按字段复制（同 engine.rs 的 clone_attr）。
+            launcher: spec.launcher.as_ref().map(|attr| Attribution {
+                launcher: attr.launcher,
+                anchor: attr.anchor,
+            }),
             log_tail: Vec::new(), // Task 14 从 LogStore.tail 接线
         };
 
-        let mut inner = self.lock();
-        inner.next_seq += 1;
-        let seq = inner.next_seq;
+        let seq = {
+            let mut inner = self.lock();
+            inner.next_seq += 1;
+            let seq = inner.next_seq;
+            let run_id = format!("{key}#{seq}");
+            inner.runs.insert(
+                run_id.clone(),
+                RunEntry {
+                    seq,
+                    run: run.clone(),
+                    child: Arc::clone(&child),
+                },
+            );
+            seq
+        };
         let run_id = format!("{key}#{seq}");
-        inner.runs.insert(
-            run_id,
-            RunEntry {
-                seq,
-                run: run.clone(),
-                child,
-            },
-        );
+
+        // 退出感知（Task 13 审查 Must-do）：装后台 wait。子进程自然退出
+        // （客户端断开、命令自己跑完）也能写 exits、删活行、触发回调。
+        // 收尾互斥靠 runs 表：后台任务和 terminate 的兜底路径都按「条件式
+        // remove 成功」判定归自己收尾（写 exits + 调 hook），后到方 remove
+        // 得 None 就什么都不做。terminate 本身不碰 child 锁（Task 14 复审
+        // 修的死锁），wait_exit 排在后台 wait 之后是它的本义（等到退出）。
+        self.watch_exit(run_id, key.clone(), child);
+
         tracing::info!(key = %key, pid, pgid, "托管进程已启动");
         Ok(run)
     }
@@ -223,65 +275,101 @@ impl Supervisor {
 
     /// 停止（R-10）：SIGTERM 整组（含孙进程），5 秒没退 SIGKILL 整组；返回前
     /// 等到进程退出并把它从状态表移除。找不到键 ⇒ `NotFound`。
+    ///
+    /// **不碰 child 的锁**：退出感知的后台任务（[`Self::watch_exit`])在
+    /// child 的 tokio Mutex 锁内 `wait()`，占着整段进程生命周期；tokio 的
+    /// Mutex 公平排队，terminate 若去 `lock().await` 会排到它后面——子进程
+    /// 不理睬 SIGTERM 时那个 wait 永不返回，宽限根本开始不了。所以这里用
+    /// 和 stop_observed 同款的轮询语义：发信号 → 轮询进程消失 → 升级
+    /// KILL → 有限等待 watch_exit 收尾（写 exits、删行、hook），等不到再
+    /// 兜底自己收尾。
     pub async fn terminate(&self, key: &str) -> Result<(), ApiError> {
         let target = {
             let inner = self.lock();
             latest_by_key(&inner.runs, key).map(|(run_id, entry)| {
                 (
                     run_id.clone(),
-                    Arc::clone(&entry.child),
                     entry.run.pgid,
                     entry.run.pid,
+                    entry.run.start_secs,
                 )
             })
         };
-        let Some((run_id, child, pgid, pid)) = target else {
+        let Some((run_id, pgid, pid, start_secs)) = target else {
             return Err(ApiError::new(ErrorCode::NotFound));
         };
 
         send_group_signal(pgid, libc::SIGTERM);
         tracing::info!(key, pid, pgid, "已向进程组发送 SIGTERM");
 
-        let mut guard = child.lock().await;
-        let status = match tokio::time::timeout(TERMINATE_GRACE, guard.wait()).await {
-            Ok(result) => result,
-            Err(_elapsed) => {
-                tracing::warn!(
-                    key,
-                    pid,
-                    pgid,
-                    "宽限 {} 秒未退，SIGKILL 整组",
-                    TERMINATE_GRACE.as_secs()
-                );
-                send_group_signal(pgid, libc::SIGKILL);
-                // SIGKILL 必死；给个宽裕上限防住理论上的卡死。
-                match tokio::time::timeout(KILL_REAP_WAIT, guard.wait()).await {
-                    Ok(result) => result,
-                    Err(_) => {
-                        return Err(ApiError {
-                            code: ErrorCode::Internal,
-                            message:
-                                "SIGKILL 之后进程仍未退出（internal）。稍后重试或反馈给维护者。"
-                                    .to_string(),
-                        });
-                    }
-                }
-            }
-        };
-        let code = match &status {
-            Ok(status) => normalize_exit(status),
-            Err(err) => {
+        let mut killed = false;
+        if !wait_process_gone(pid, start_secs, TERMINATE_GRACE).await {
+            tracing::warn!(
+                key,
+                pid,
+                pgid,
+                "宽限 {} 秒未退，SIGKILL 整组",
+                TERMINATE_GRACE.as_secs()
+            );
+            killed = true;
+            send_group_signal(pgid, libc::SIGKILL);
+            // SIGKILL 必死；给个宽裕上限防住理论上的卡死。
+            if !wait_process_gone(pid, start_secs, KILL_REAP_WAIT).await {
                 return Err(ApiError {
                     code: ErrorCode::Internal,
-                    message: format!("等待进程退出失败（internal）：{err}"),
+                    message: "SIGKILL 之后进程仍未退出（internal）。稍后重试或反馈给维护者。"
+                        .to_string(),
                 });
             }
-        };
-        drop(guard);
+        }
 
-        let mut inner = self.lock();
-        inner.runs.remove(&run_id);
-        inner.exits.insert(key.to_string(), (code, now_ms()));
+        // 收尾优先让给 watch_exit：它拿着 child 锁做 Child::wait，进程死后
+        // 立刻返回（毫秒级），exits、删行、hook 一条龙走既有路径，退出码
+        // 是 wait 拿到的真实值。有限轮询 runs 表等它；等不到才兜底。
+        let deadline = Instant::now() + EXIT_REAP_WAIT;
+        loop {
+            if !self.lock().runs.contains_key(&run_id) {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            tokio::time::sleep(EXIT_REAP_POLL).await;
+        }
+        // 兜底：watch_exit 没能在时限内收尾（罕见）。自己删行、记归一化
+        // 退出码（拿不到 Child::wait 的真实值，按死于哪个信号记）、调 hook
+        //（若 watch_exit 随后才到，它的 remove 会是 None，不会重复记）。
+        let code = if killed {
+            128 + libc::SIGKILL
+        } else {
+            128 + libc::SIGTERM
+        };
+        tracing::warn!(
+            key,
+            run_id,
+            code,
+            "退出感知 {} 秒内没完成收尾，terminate 兜底",
+            EXIT_REAP_WAIT.as_secs()
+        );
+        let handled = {
+            let mut inner = self.lock();
+            if inner.runs.remove(&run_id).is_some() {
+                inner.exits.insert(key.to_string(), (code, now_ms()));
+                true
+            } else {
+                false
+            }
+        };
+        if handled {
+            let hook = self
+                .hook
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone();
+            if let Some(hook) = hook {
+                hook(key, code);
+            }
+        }
         Ok(())
     }
 
@@ -309,10 +397,58 @@ impl Supervisor {
         drop(guard);
 
         let code = normalize_exit(&status);
-        let mut inner = self.lock();
-        inner.runs.remove(&run_id);
-        inner.exits.insert(key.to_string(), (code, now_ms()));
+        {
+            let mut inner = self.lock();
+            inner.runs.remove(&run_id);
+            inner.exits.insert(key.to_string(), (code, now_ms()));
+        }
         code
+    }
+
+    /// 这个键最近一次退出的记录：(归一化退出码, 退出时刻 ms)。显式停止和
+    /// 自然退出（退出感知）都写这里；从来没有过返回 None。
+    pub fn last_exit(&self, key: &str) -> Option<(i32, i64)> {
+        self.lock().exits.get(key).copied()
+    }
+
+    /// 退出感知：起后台任务 wait 子进程（Task 13 审查 Must-do）。持有
+    /// child 锁等退出（wait_exit 排在后面是它的本义；terminate 不走这条
+    /// 锁，见其函数注释）；wait 到之后按「条件式 remove 成功」收尾
+    /// （写 exits、删活行、触发回调），remove 得 None 说明显式路径已处理。
+    fn watch_exit(&self, run_id: String, key: String, child: Arc<AsyncMutex<Child>>) {
+        let inner = Arc::clone(&self.inner);
+        let hook = self
+            .hook
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        self.runtime().handle().spawn(async move {
+            let mut guard = child.lock().await;
+            let status = match guard.wait().await {
+                Ok(status) => status,
+                Err(err) => {
+                    tracing::warn!(key, error = %err, "退出感知等待托管进程失败（显式路径可兜底）");
+                    return;
+                }
+            };
+            drop(guard);
+            let code = normalize_exit(&status);
+            let handled = {
+                let mut inner = lock_inner(&inner);
+                if inner.runs.remove(&run_id).is_some() {
+                    inner.exits.insert(key.clone(), (code, now_ms()));
+                    true
+                } else {
+                    false // 显式 terminate/wait_exit 已收尾，这里不再重复
+                }
+            };
+            if handled {
+                tracing::info!(key, code, "托管进程自然退出（退出感知）");
+                if let Some(hook) = hook {
+                    hook(&key, code);
+                }
+            }
+        });
     }
 
     /// exits 表里这个键最近的退出码；没有则 -1。
@@ -352,10 +488,15 @@ impl Supervisor {
 
     /// 锁被毒化时（锁内不 panic，防御性处理）直接取回内部数据。
     fn lock(&self) -> MutexGuard<'_, SupInner> {
-        match self.inner.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        }
+        lock_inner(&self.inner)
+    }
+}
+
+/// 锁 SupInner 的公共路径（Supervisor::lock 和退出感知任务都用）。
+fn lock_inner(inner: &Mutex<SupInner>) -> MutexGuard<'_, SupInner> {
+    match inner.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
     }
 }
 
@@ -404,6 +545,28 @@ fn latest_by_key<'a>(
         .max_by_key(|(_, entry)| (entry.run.started_at_ms, entry.seq))
 }
 
+/// 轮询等主进程消失（含僵尸、pid 复用判定，与 ops::stop_observed 的
+/// wait_gone 同口径）：`process_is_gone` 连续 3 次成立才算——exec 或内核
+/// 态的瞬间 proc_pidinfo 可能一次读空，只看一次会把活进程误判成已退。
+async fn wait_process_gone(pid: i32, start_secs: u64, limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    let mut miss_streak = 0u32;
+    loop {
+        if process_is_gone(pid, start_secs) {
+            miss_streak += 1;
+            if miss_streak >= 3 {
+                return true;
+            }
+        } else {
+            miss_streak = 0;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        tokio::time::sleep(EXIT_REAP_POLL).await;
+    }
+}
+
 /// 对进程组发信号（负 pid）。组长退了组 id 依然有效（组员还在就送得到）；
 /// 组不存在（ESRCH）忽略。绝不按正 pid 兜底单杀：组长死后 pid 可能被系统
 /// 复用，发给陌生人就是误伤。
@@ -438,9 +601,10 @@ fn normalize_exit(status: &std::process::ExitStatus) -> i32 {
 }
 
 /// 子进程的真实启动时刻（秒），和采集侧 sysinfo 同一时钟域。macOS 用
-/// proc_pidinfo；读不到（刚 fork、内核态等）回退到当前秒。
+/// proc_pidinfo；读不到（进程已退、刚 fork、内核态等）返回 None。
+/// 退出感知的轮询和 Task 14 停止身份核对都用它。
 #[cfg(target_os = "macos")]
-fn start_secs_of(pid: i32) -> Option<u64> {
+pub fn process_start_secs(pid: i32) -> Option<u64> {
     unsafe {
         let mut info: libc::proc_bsdinfo = std::mem::zeroed();
         let got = libc::proc_pidinfo(
@@ -458,10 +622,41 @@ fn start_secs_of(pid: i32) -> Option<u64> {
     }
 }
 
-/// 非 macOS：没有 proc_pidinfo，回退到当前秒。
+/// 非 macOS：没有 proc_pidinfo，读不到身份。
 #[cfg(not(target_os = "macos"))]
-fn start_secs_of(_pid: i32) -> Option<u64> {
+pub fn process_start_secs(_pid: i32) -> Option<u64> {
     None
+}
+
+/// 进程是不是已经「不在了」：读不到身份（已退）、身份变了（pid 复用）
+/// 或已成僵尸（父进程还没收尸，身份信息还在但进程已死）。Task 14 停止
+/// 等待用——僵尸不判死的话，父进程收尸慢的进程会白等满宽限再升级 KILL，
+/// 测试里更是一直等不到（测试进程自己不收尸）。
+#[cfg(target_os = "macos")]
+pub fn process_is_gone(pid: i32, start_secs: u64) -> bool {
+    unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let got = libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            &mut info as *mut _ as *mut libc::c_void,
+            std::mem::size_of::<libc::proc_bsdinfo>() as i32,
+        );
+        if got as usize != std::mem::size_of::<libc::proc_bsdinfo>() {
+            return true; // 读不到：进程已退
+        }
+        if info.pbi_start_tvsec == 0 || info.pbi_start_tvsec != start_secs {
+            return true; // 身份变了：pid 已复用
+        }
+        info.pbi_status == libc::SZOMB
+    }
+}
+
+/// 非 macOS：没有 proc_pidinfo，判定不了，一律按「还在」处理。
+#[cfg(not(target_os = "macos"))]
+pub fn process_is_gone(_pid: i32, _start_secs: u64) -> bool {
+    false
 }
 
 /// 当前时刻的 Unix 秒。

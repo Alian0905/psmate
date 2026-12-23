@@ -26,7 +26,10 @@ pub fn authorize(stream: &UnixStream) -> Result<ConnCtx, io::Error> {
         ));
     }
     let peer_pid = peer_pid(fd).ok();
-    Ok(ConnCtx { peer_pid })
+    Ok(ConnCtx {
+        peer_pid,
+        events: None,
+    })
 }
 
 /// 从 socket 连接上取对端进程的 pid。拿不到（选项失败或值无效）返回 None：

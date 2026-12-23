@@ -65,6 +65,7 @@ fn make_spec(env: &TestEnv, case: &str, argv: &[&str]) -> RunSpec {
         cwd: env.root().to_path_buf(),
         env: child_env,
         name: None,
+        launcher: None,
     }
 }
 
@@ -155,6 +156,74 @@ async fn terminate_kills_whole_tree() {
     let after = group_members(run.pgid);
     assert_eq!(after, 0, "终止后组里不应再有任何进程，实际 {after}");
     assert!(!pid_alive(run.pid), "sh 进程应已退出");
+
+    env.assert_no_leftovers();
+}
+
+/// terminate 对 TERM 免疫的托管子进程：`trap "" TERM` 的 sh 收 SIGTERM 不
+/// 死，terminate 必须在宽限 5 秒耗尽后升级 KILL 并返回 Ok（不能被退出感知
+/// 的 child 锁卡死——后台任务锁内 wait 整段生命周期，terminate 排队等它
+/// 就永远拿不到锁）。断言用区间不用精确值：宽限 + KILL 轮询 + 收尾约
+/// 5–8 秒。exits 里被 KILL 的归一化退出码是 137。
+#[tokio::test]
+async fn terminate_escalates_to_kill_when_term_ignored() {
+    let mut env = TestEnv::new("sup-term-immune");
+    let sup = make_supervisor(&env);
+    let (sink, _rx) = sink_pair();
+
+    let run = sup
+        .spawn(
+            RunSpec {
+                argv: vec![
+                    "/bin/sh".to_string(),
+                    "-c".to_string(),
+                    "trap \"\" TERM; sleep 30".to_string(),
+                ],
+                cwd: env.root().to_path_buf(),
+                env: {
+                    let mut child_env = BTreeMap::new();
+                    if let Some(path) = std::env::var_os("PATH") {
+                        child_env.insert("PATH".to_string(), path.to_string_lossy().into_owned());
+                    }
+                    child_env.insert(
+                        "PSMATE_TEST_ID".to_string(),
+                        "psmate-test-sup-term-immune".to_string(),
+                    );
+                    child_env
+                },
+                name: None,
+                launcher: None,
+            },
+            sink,
+        )
+        .await
+        .expect("spawn 应成功");
+    env.track("TERM 免疫的 sh", run.pid);
+
+    // 等 trap 执行完：立刻 TERM 会命中 trap 前的默认动作，进程直接死掉，
+    // 测不到免疫路径。500ms 足够 sh 完成解析。
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(pid_alive(run.pid), "TERM 之前 sh 应活着");
+
+    let started = Instant::now();
+    sup.terminate(&run.key)
+        .await
+        .expect("TERM 免疫的进程也应在 KILL 升级后 terminate 成功");
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed >= Duration::from_secs(5),
+        "应耗尽 5 秒宽限才升级 KILL，实际 {elapsed:?}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(10),
+        "terminate 应在宽限 + KILL 的时限内返回，实际 {elapsed:?}"
+    );
+    assert_eq!(group_members(run.pgid), 0, "组里进程应清零");
+
+    let (code, _) = sup
+        .last_exit(&run.key)
+        .expect("exits 应有退出记录（watch_exit 收尾或兜底）");
+    assert_eq!(code, 137, "被 KILL 的归一化退出码是 137，实际 {code}");
 
     env.assert_no_leftovers();
 }

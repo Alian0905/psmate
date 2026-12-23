@@ -24,7 +24,9 @@ pub const STATE_VERSION: u32 = 1;
 
 /// 落盘环境变量白名单（全局约束）：完整环境变量只在守护进程内存里用，
 /// 状态文件只存这几个，避免把密钥、token 之类的值写进磁盘。
-const ENV_WHITELIST: [&str; 11] = [
+/// pub 是给 daemon 的写入口用的：落 ManagedSpec 前再滤一道（双保险，
+/// 台账裁定 save 不过滤 env，写入口必须自己滤对）。
+pub const ENV_WHITELIST: [&str; 11] = [
     "PATH",
     "HOME",
     "SHELL",
@@ -81,7 +83,9 @@ impl Default for State {
 }
 
 /// 每个服务键的用户数据：改名、分类、分组、忽略，以及托管服务的启动信息。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// Default 是 Task 14 的 SetMeta/Ignore 用 `entry().or_default()` 建条目
+/// 需要的（全新键先落一份全 None 的元数据）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ServiceMeta {
     /// 用户改的显示名，None 表示用原名。
     pub name: Option<String>,

@@ -9,6 +9,8 @@ use std::path::PathBuf;
 const MAX_ANCESTORS: usize = 20;
 
 /// 一条进程快照。pid 会被系统复用，pid 加 start_secs 才是身份。
+/// Clone 是给 daemon 的采样循环存「最近一轮进程表」槽用的（Task 14）。
+#[derive(Clone)]
 pub struct ProcInfo {
     pub pid: i32,
     pub ppid: i32,
@@ -45,6 +47,7 @@ pub enum OutputTarget {
 }
 
 /// 一次采样得到的进程表。
+#[derive(Clone)]
 pub struct ProcTable {
     pub procs: Vec<ProcInfo>,
     /// 采样时刻，Unix 毫秒。

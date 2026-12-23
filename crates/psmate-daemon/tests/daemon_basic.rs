@@ -238,8 +238,8 @@ fn detach_returns_and_socket_becomes_connectable() {
     let mut client = UdsClient::connect(&env.socket_path()).expect("socket 应能连");
     let data = client.call(Request::List).expect("List 应成功");
     assert!(
-        matches!(data, ResponseData::Done),
-        "stub 后端对 List 回 Done，实际：{data:?}"
+        matches!(data, ResponseData::Snapshot(_)),
+        "真后端对 List 回快照，实际：{data:?}"
     );
 
     // 这里会 SIGKILL 探针找回来的守护进程 pid；断言核对它确实没了。

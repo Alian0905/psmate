@@ -143,7 +143,7 @@
       ]
     },
     "ServiceMeta": {
-      "description": "每个服务键的用户数据：改名、分类、分组、忽略，以及托管服务的启动信息。",
+      "description": "每个服务键的用户数据：改名、分类、分组、忽略，以及托管服务的启动信息。 Default 是 Task 14 的 SetMeta/Ignore 用 `entry().or_default()` 建条目 需要的（全新键先落一份全 None 的元数据）。",
       "type": "object",
       "required": [
         "ignored"
