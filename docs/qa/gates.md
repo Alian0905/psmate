@@ -5,10 +5,10 @@
 | 编号 | 要验证的事 | 结论 | 状态 |
 | --- | --- | --- | --- |
 | G-01 | 采集准不准、快不快；谁起的能不能认出来 | 一轮采集并行口径 p95 0.65 秒 ≤ 1 秒，通过；「三种 AI 都能认出」目前只有 ZCode 有真实数据，部分验证 | 部分验证（速度通过；启动者识别 1/3 实测） |
-| G-02 | 托管子进程的生命周期 | 未测，Task 17 | 待验证 |
+| G-02 | 托管子进程的生命周期 | 逐条有自动化测试证据（见下方 G-02 小节）；结论：通过 | 通过（测试证据） |
 | G-03 | 菜单栏壳 | 计划③ | 待验证 |
 | G-04 | 外部来源缺失 | 三种缺失场景并行口径一轮都在 0.65–1.52 秒，< 2 秒，其它来源不受影响 | 通过 |
-| G-05 | 性能预算 | 未测，Task 17 | 待验证 |
+| G-05 | 性能预算 | daemon 侧实测中（`scripts/perf/measure.sh`，结果落 docs/perf/）；应用壳的另一半在计划③ | 实测中 |
 
 ---
 
@@ -79,6 +79,19 @@ spikes/collect/target/release/collect probe
 ```
 
 把输出贴回来（或存进 `crates/psmate-core/tests/fixtures/launcher_probe.json` 对应条目）即可把 G-01 补成全量验证。
+
+## G-02 托管子进程的生命周期（Task 13/14/16，2026-12-23）
+
+按定稿第 9 节逐条，全部有自动化测试长期钉住（`cargo test -p psmate-daemon` / `-p psmate-cli`）：
+
+| 要验证的事实 | 证据（测试名） |
+| --- | --- |
+| 杀掉 psmate（客户端断开 / 守护进程被 SIGKILL），子进程和它的子孙还在，日志继续 | `child_outlives_client_disconnect`（supervisor）、`daemon_crash_leaves_children_alive`（faults） |
+| 停止后整棵树退出（含不理睬 SIGTERM 的） | `terminate_kills_whole_tree`、`terminate_escalates_to_kill_when_term_ignored`（5 秒宽限后升级 KILL，supervisor） |
+| 退出码 0、1、137 都拿得到 | `exit_codes_0_1_137`（supervisor）；端到端 `run_forwards_output_and_exit_code`（exit 3，cli） |
+| 守护进程重启后能重新认出托管服务（状态对、能停能重启、日志断了有说明） | `daemon_restart_reattaches_managed`（faults）；「已停止」行来自 state 的托管记录（Task 15 补的恢复来源，AC-10） |
+
+结论：**通过**。期间修掉的两个关键缺陷都有回归测试：terminate 的 KILL 升级曾被退出感知的后台锁堵死（Task 14 复审发现）；自然退出的服务曾因活行立刻被删而永远不出现「已停止」行（Task 15 发现）。
 
 ## G-04 外部来源缺失（Task 3）
 
