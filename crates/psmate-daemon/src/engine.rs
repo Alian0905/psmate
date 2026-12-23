@@ -212,11 +212,13 @@ impl Engine {
                 .map(str::to_string);
             let attr = attr_of(attrs, table, p);
             let orphan = is_orphan(table, &attr);
+            let project_dir = root.as_deref().map(|root| root.display().to_string());
             rows.push(observed_row(
                 p,
                 &identified,
                 key,
                 project,
+                project_dir,
                 &attr,
                 orphan,
                 &round,
@@ -437,6 +439,7 @@ fn observed_row(
     identified: &psmate_core::classify::Identified,
     key: String,
     project: Option<String>,
+    project_dir: Option<String>,
     attr: &Attribution,
     orphan: bool,
     round: &Round,
@@ -448,6 +451,7 @@ fn observed_row(
         id: key.clone(),
         name: identified.name.clone(),
         project,
+        project_dir,
         category: identified.category,
         category_manual: None,
         group_id: None,
@@ -480,6 +484,7 @@ fn container_row(container: &Container) -> Service {
         id: key,
         name: container.name.clone(),
         project: None,
+        project_dir: None,
         category: Category::Resident,
         category_manual: None,
         group_id: None,
@@ -513,6 +518,7 @@ fn brew_fallback_row(brew: &BrewService, key: String, proc_: Option<&ProcInfo>) 
         id: key,
         name: brew.name.clone(),
         project: None,
+        project_dir: None,
         category: Category::Resident,
         category_manual: None,
         group_id: None,
@@ -599,6 +605,7 @@ fn managed_row_from_proc(
         id: key.clone(),
         name: p.exe.clone(),
         project,
+        project_dir: root.as_deref().map(|root| root.display().to_string()),
         category: Category::Other,
         category_manual: None,
         group_id: None,
@@ -636,6 +643,9 @@ fn stopped_row(key: &str, spec: &ManagedSpec, last: Option<&Service>) -> Service
             .map(|row| row.name.clone())
             .unwrap_or_else(|| spec_name(&spec.argv)),
         project: last.and_then(|row| row.project.clone()),
+        project_dir: last
+            .and_then(|row| row.project_dir.clone())
+            .or_else(|| Some(spec.cwd.display().to_string())),
         category: last.map(|row| row.category).unwrap_or(Category::Other),
         category_manual: last.and_then(|row| row.category_manual),
         group_id: last.and_then(|row| row.group_id.clone()),

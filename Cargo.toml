@@ -5,6 +5,7 @@ members = [
     "crates/psmate-core",
     "crates/psmate-daemon",
     "crates/psmate-cli",
+    "src-tauri",
 ]
 exclude = ["spikes"]
 

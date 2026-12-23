@@ -148,6 +148,8 @@ pub struct Service {
     pub name: String,
     /// 项目名：git 仓库根目录名，找不到就没有。
     pub project: Option<String>,
+    /// 项目根目录的真实路径（Finder 显示/终端 tail 用）；常驻和容器没有。
+    pub project_dir: Option<String>,
     /// 当前生效的分类（手动改过就是手动值，否则是自动识别值）。
     pub category: Category,
     /// 用户手动改过的分类；None 表示按自动识别算。

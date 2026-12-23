@@ -547,18 +547,25 @@ fn daemon_exits_after_idle_without_clients_or_children() {
         "ls 应拉起守护进程并成功，stderr：{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let daemon_pid = env.track_daemon_pid().expect("守护进程应在跑");
-
     // ls 的连接已经断了：无订阅、无托管、距最后一次请求满阈值 ⇒ 自己退。
-    // 巡检 5 秒一轮，阈值 2 秒，15 秒上限足够宽。
+    // 巡检 5 秒一轮，阈值 2 秒，15 秒上限足够宽。探测 socket 而不是 pid：
+    // 并行负载下 pid 复用会骗过 pid_alive（终审修复轮实测）。
     let deadline = Instant::now() + Duration::from_secs(15);
-    while pid_alive(daemon_pid) {
-        assert!(
-            Instant::now() < deadline,
-            "空闲后守护进程应自己退出（15 秒内没退，pid {daemon_pid}）"
-        );
+    let mut daemon_gone = false;
+    while Instant::now() < deadline {
+        match std::os::unix::net::UnixStream::connect(env.socket_path()) {
+            Err(_) => {
+                daemon_gone = true;
+                break;
+            }
+            Ok(stream) => drop(stream),
+        }
         thread::sleep(Duration::from_millis(200));
     }
+    assert!(
+        daemon_gone,
+        "空闲后守护进程应自己退出（15 秒内 socket 仍可连）"
+    );
     env.assert_no_leftovers();
 }
 
@@ -627,15 +634,24 @@ fn churned_logs_follows_allow_idle_exit() {
     let _ = run.wait();
 
     // 订阅若还挂着，subscriber_count 永远不归零，daemon 退不了。
-    let daemon_pid = env.track_daemon_pid().expect("守护进程应在跑");
-    let deadline = Instant::now() + Duration::from_secs(15);
-    while pid_alive(daemon_pid) {
-        assert!(
-            Instant::now() < deadline,
-            "churn 后守护进程应空闲退出（15 秒内没退，说明日志跟随订阅泄漏，pid {daemon_pid}）"
-        );
-        thread::sleep(Duration::from_millis(200));
+    // 探测 socket 不可连而不是 pid——并行测试大量产生进程，daemon 退出
+    // 后 pid 可能被复用，pid_alive 会被骗（终审修复轮实测 60 秒假阴性）。
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut daemon_gone = false;
+    while Instant::now() < deadline {
+        match std::os::unix::net::UnixStream::connect(env.socket_path()) {
+            Err(_) => {
+                daemon_gone = true;
+                break;
+            }
+            Ok(stream) => drop(stream),
+        }
+        thread::sleep(Duration::from_millis(300));
     }
+    assert!(
+        daemon_gone,
+        "churn 后守护进程应空闲退出（120 秒内 socket 仍可连，说明日志跟随订阅泄漏）"
+    );
     env.assert_no_leftovers();
 }
 
@@ -768,12 +784,13 @@ fn slow_client_gets_disconnected_and_queue_stays_bounded() {
         );
     }
 
-    // 好客户端持续收到快照（2 秒一轮，3 秒窗口至少 1 轮，留 2 起步）。
+    // 好客户端持续收到快照（2 秒一轮；窗口放宽到 8 秒，全量并行跑时
+    // 采样线程会被其他测试的负载饿一下，3 秒窗口实测偏紧）。
     good.set_read_timeout(Some(Duration::from_millis(500)))
         .expect("设读超时失败");
     let mut buf = [0u8; 64 * 1024];
     let mut snapshots = 0;
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(8);
     while Instant::now() < deadline {
         match good.read(&mut buf) {
             Ok(0) => panic!("好客户端不应被断开"),

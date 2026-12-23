@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"PSMate 最小权限：核心事件、系统通知、剪贴板写入。","local":true,"windows":["main"],"permissions":["core:default","notification:default","clipboard-manager:allow-write-text"]}}

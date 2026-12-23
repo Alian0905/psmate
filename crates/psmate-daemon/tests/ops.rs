@@ -140,6 +140,7 @@ fn mk_row(id: &str, pid: Option<i32>, mem_bytes: u64, orphan: bool, started_at_m
         stopped_at_ms: None,
         pid,
         port: None,
+        project_dir: None,
         mem_bytes,
         managed: false,
         restartable: false,
