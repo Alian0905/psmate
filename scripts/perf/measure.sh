@@ -56,7 +56,7 @@ trap cleanup EXIT
 
 # 采样：每隔 5 秒记一次 daemon 的 RSS/CPU，跑满观察窗口，输出 min/avg/max。
 sample() { # sample <场景> <重复> <观察秒>
-  local scen=$1 rep=$2 secs=$3 port=18000
+  local scen=$1 rep=$2 secs=$3 actual_services=${4:-?} port=18000
   local daemon_pid
   daemon_pid=$(find_daemon_pid)
   [[ -n $daemon_pid ]] || { echo "采样不到守护进程" >&2; return 1; }
@@ -73,7 +73,7 @@ sample() { # sample <场景> <重复> <观察秒>
     sleep 5
   done
   [[ $points -gt 0 ]] || { echo "采样不到 daemon（pid $daemon_pid）" >&2; return 1; }
-  echo "$(date +%H:%M:%S),$scen,$rep,$services,$((secs)),$min,$(python3 -c "print(round($sum / $points, 1))"),$max,$(python3 -c "print(round($cpu_sum / $points, 2))"),$(python3 -c "print(round($cpu_max, 2))"),$points" >> "$results"
+  echo "$(date +%H:%M:%S),$scen,$rep,$actual_services,$((secs)),$min,$(python3 -c "print(round($sum / $points, 1))"),$max,$(python3 -c "print(round($cpu_sum / $points, 2))"),$(python3 -c "print(round($cpu_max, 2))"),$points" >> "$results"
   echo "  [$scen #$rep] RSS ${min}–${max} MiB，CPU 平均 $(python3 -c "print(round($cpu_sum / $points, 2))")%"
 }
 
@@ -82,14 +82,18 @@ find_daemon_pid() {
 }
 
 ensure_daemon_and_workload() {
+  ensure_daemon_and_workload_at "$services"
+}
+ensure_daemon_and_workload_at() {
+  local count=$1
   "$PSMATE_BIN" ls >/dev/null 2>&1   # 顺带把 daemon 拉起来
   sleep 1
-  bash scripts/perf/workload.sh up "$services" "perf-svc" 18000
+  bash scripts/perf/workload.sh up "$count" "perf-svc" 18000
   sleep 3                            # 等服务被采集入快照
 }
 
 run_scenario() {
-  local scen=$1
+  local scen=$1 actual_services=$2
   case $scen in
     idle_watch)
       "$PSMATE_BIN" ls >/dev/null 2>&1; sleep 1
@@ -99,18 +103,18 @@ run_scenario() {
         "$PSMATE_BIN" logs "$first_id" -f >/dev/null 2>&1 &
         local watcher=$!
         sleep 2
-        sample "$scen" "$rep" $((minutes * 60))
+        sample "$scen" "$rep" $((minutes * 60)) "$actual_services"
         kill "$watcher" 2>/dev/null || true
       done ;;
     idle_alone)
-      for rep in $(seq 1 "$repeat"); do sample "$scen" "$rep" $((minutes * 60)); done ;;
+      for rep in $(seq 1 "$repeat"); do sample "$scen" "$rep" $((minutes * 60)) "$actual_services"; done ;;
     many)
-      for rep in $(seq 1 "$repeat"); do sample "$scen" "$rep" $((minutes * 60)); done ;;
+      for rep in $(seq 1 "$repeat"); do sample "$scen" "$rep" $((minutes * 60)) "$actual_services"; done ;;
     flood)
       for rep in $(seq 1 "$repeat"); do
         bash scripts/perf/workload.sh flood "perf-flood-$rep"
         sleep 2
-        sample "$scen" "$rep" $((minutes * 60))
+        sample "$scen" "$rep" $((minutes * 60)) "$actual_services"
         bash scripts/perf/workload.sh down "perf-flood-$rep"
       done ;;
     reconnect)
@@ -129,7 +133,7 @@ run_scenario() {
           done
         ) &
         local churn=$!
-        sample "$scen" "$rep" $((minutes * 60))
+        sample "$scen" "$rep" $((minutes * 60)) "$actual_services"
         kill "$churn" 2>/dev/null || true
         wait "$churn" 2>/dev/null || true
       done ;;
@@ -140,15 +144,16 @@ for scen in idle_watch idle_alone many flood reconnect; do
   [[ $scenario == all || $scenario == $scen ]] || continue
   echo "== 场景 $scen =="
   # many 用 30 个服务（定稿必测负载），其余用 --services 给的数量。
+  # 标签里记录实际起的服务数（之前先起 30 个又把计数器改回去，CSV 标签
+  # 写成 10，数据没错但标签骗人）。
+  actual_services=$services
   if [[ $scen == many && $services -lt 30 ]]; then
-    local_saved=$services
-    services=30
-    ensure_daemon_and_workload
-    services=$local_saved
+    actual_services=30
+    ensure_daemon_and_workload_at "$actual_services"
   else
     ensure_daemon_and_workload
   fi
-  run_scenario "$scen"
+  run_scenario "$scen" "$actual_services"
   bash scripts/perf/workload.sh down "perf-" >/dev/null
   sleep 2
 done

@@ -35,7 +35,7 @@ const ACCEPT_BACKOFF_MAX: Duration = Duration::from_secs(1);
 
 /// 一条连接的出口通道里传的是编码好的 JSON 行（带换行）：应答和主动推送的
 /// 事件都从连接线程/Backend 这边编码入队，写泵只管按序写出。
-type OutLine = String;
+pub(crate) type OutLine = String;
 
 /// 写泵通道的容量（条数）：超了就丢可丢事件，别让守护进程的内存跟着慢
 /// 客户端涨。4096 条 × 单行上限 1 MiB 的理论峰值虽然不小，实际事件都是
@@ -74,7 +74,7 @@ impl std::fmt::Debug for OutPump {
 }
 
 impl OutPump {
-    fn new(tx: std_mpsc::SyncSender<OutLine>) -> Arc<OutPump> {
+    pub(crate) fn new(tx: std_mpsc::SyncSender<OutLine>) -> Arc<OutPump> {
         Arc::new(OutPump {
             tx,
             dropped_total: AtomicU64::new(0),
@@ -214,8 +214,9 @@ fn handle_connection(stream: UnixStream, backend: Arc<dyn Backend>) {
     tracing::debug!(peer_pid = ?peer.peer_pid, "客户端已连接");
 
     // 写泵：应答和事件统一从有界通道取，按序写出。泵写失败（客户端断开）
-    // 或被标记断开（慢客户端保护）就退出，socket 关闭，订阅靠队列断掉
-    // 自动剔除。
+    // 或被标记断开（慢客户端保护）就退出，socket 关闭。订阅**不**靠队列
+    // 断掉自动剔除——空闲服务的日志跟随永远等不到推送，必须在连接结束
+    // 时显式注销（下面的 connection_closed，Task 17 实测教训）。
     let (tx, rx) = std_mpsc::sync_channel::<OutLine>(OUT_QUEUE_CAP);
     let out = OutPump::new(tx);
     let write_half = match stream.try_clone() {
@@ -236,7 +237,7 @@ fn handle_connection(stream: UnixStream, backend: Arc<dyn Backend>) {
         return;
     }
 
-    let ctx = ConnCtx {
+    let mut ctx = ConnCtx {
         peer_pid: peer.peer_pid,
         events: Some(Arc::clone(&out)),
     };
@@ -248,8 +249,41 @@ fn handle_connection(stream: UnixStream, backend: Arc<dyn Backend>) {
         tracing::warn!("设读超时失败，连接结束：{err}");
         return;
     }
-    let mut reader = BufReader::new(stream);
+    let reader_stream = match stream.try_clone() {
+        Ok(s) => s,
+        Err(err) => {
+            tracing::warn!("克隆连接读端失败，连接结束：{err}");
+            return;
+        }
+    };
+    let mut reader = BufReader::new(reader_stream);
 
+    request_loop(
+        &mut reader,
+        Arc::clone(&backend),
+        &mut ctx,
+        Arc::clone(&out),
+    );
+    // 连接结束（EOF、读错误、断开标记或写出口关闭）：把这条连接名下的
+    // 订阅全部注销。空闲服务的日志跟随没有推送可依赖，不显式清就一直
+    // 挂着（Task 17 重连场景 RSS 爬升的根因）。
+    backend.connection_closed(ctx);
+    // 标记写泵退出：泵在下一个 OUT_POLL 周期自行收尾、放掉它攥着的写端
+    // fd，FIN 出去，客户端立刻读到 EOF。空闲服务的日志跟随没有推送可
+    // 依赖，不显式标记的话泵和 fd 就一直挂着（Task 17 重连场景 RSS 爬升
+    // 的根因）。不要在这里 shutdown(Both)——对塞满了对端接收缓冲的连接
+    // 会发 RST，把客户端后续的 setsockopt/read 毒成 EINVAL（实测）。
+    out.close("连接结束");
+}
+
+/// 单条连接的请求循环。从 `reader` 按行读请求、交给 backend 处理；EOF、
+/// 读错误、断开标记或写出口关闭时返回。
+fn request_loop<R: BufRead>(
+    reader: &mut R,
+    backend: Arc<dyn Backend>,
+    ctx: &mut ConnCtx,
+    out: Arc<OutPump>,
+) {
     let mut buf: Vec<u8> = Vec::new();
     loop {
         if out.is_disconnected() {

@@ -74,8 +74,10 @@ type SnapshotSlot = Arc<Mutex<Option<Snapshot>>>;
 /// 停止身份核对和 Run 的归属判定读。
 type TableSlot = Arc<Mutex<Option<ProcTable>>>;
 
-/// 一个推送订阅：一条连接的出口（写泵）加上它订的内容。连接断开不需要
-/// 显式注销——广播时队列已断（收端已 drop）就把它从表里剔除。
+/// 一个推送订阅：一条连接的出口（写泵）加上它订的内容。推送失败时顺手
+/// 剔除只对「有推送可依赖」的订阅有效；空闲服务的日志跟随没有推送，
+/// 必须靠连接结束时的 [`WatchRegistry::drop_connection`] 显式注销
+/// （Task 17 重连场景 RSS 爬升的根因）。
 struct SubEntry {
     pump: Arc<server::OutPump>,
     kind: SubKind,
@@ -115,7 +117,7 @@ impl WatchRegistry {
         id
     }
 
-    /// 注册一个日志跟随订阅（连接断开靠队列断掉剔除）。
+    /// 注册一个日志跟随订阅。注销走 [`WatchRegistry::drop_connection`]。
     fn add_logs_follow(&self, pump: Arc<server::OutPump>, id: String) -> u64 {
         let token = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.lock().insert(
@@ -197,6 +199,18 @@ impl WatchRegistry {
     /// 当前订阅数（Watch + 日志跟随），空闲退出判断用。
     fn subscriber_count(&self) -> usize {
         self.lock().len()
+    }
+
+    /// 连接结束：注销这条连接（按写泵身份判定）名下的全部订阅。空闲服务
+    /// 的日志跟随没有推送失败可依赖，漏了就泄漏。
+    fn drop_connection(&self, pump: &Arc<server::OutPump>) {
+        let mut subs = self.lock();
+        let before = subs.len();
+        subs.retain(|_, entry| !Arc::ptr_eq(&entry.pump, pump));
+        let removed = before - subs.len();
+        if removed > 0 {
+            tracing::debug!(removed, "连接已断开，注销其名下订阅");
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<u64, SubEntry>> {
@@ -756,6 +770,12 @@ impl Backend for OpsBackend {
         *self.lock_last_request() = Instant::now();
         self.handle_inner(req, ctx, out)
     }
+
+    fn connection_closed(&self, ctx: ConnCtx) {
+        if let Some(pump) = ctx.events {
+            self.registry.drop_connection(&pump);
+        }
+    }
 }
 
 /// env 白名单过滤（隐私红线）：落盘的 `ManagedSpec.env` 只保留全局约束
@@ -914,4 +934,33 @@ pub fn assemble(home: &PsmateHome) -> Arc<OpsBackend> {
     backend.spawn_idle_watcher();
     tracing::info!("控制操作后端已组装");
     backend
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Task 17 重连场景的回归：连接结束必须把该连接名下的订阅注销。
+    /// 空闲服务的日志跟随没有推送失败可依赖，不显式清就泄漏（实测
+    /// RSS 46→48→61 MiB 爬升）。
+    #[test]
+    fn drop_connection_removes_only_that_pump_subscriptions() {
+        let registry = WatchRegistry::new();
+        let (tx_a, _rx_a) = std::sync::mpsc::sync_channel::<crate::server::OutLine>(4);
+        let (tx_b, _rx_b) = std::sync::mpsc::sync_channel::<crate::server::OutLine>(4);
+        let pump_a = server::OutPump::new(tx_a);
+        let pump_b = server::OutPump::new(tx_b);
+
+        registry.add_watch(Arc::clone(&pump_a));
+        registry.add_logs_follow(Arc::clone(&pump_a), "svc".to_string());
+        registry.add_logs_follow(Arc::clone(&pump_b), "svc".to_string());
+        assert_eq!(registry.subscriber_count(), 3);
+
+        // 连接 A 结束：它名下两条订阅都没了，连接 B 的不受影响。
+        registry.drop_connection(&pump_a);
+        assert_eq!(registry.subscriber_count(), 1);
+
+        registry.drop_connection(&pump_b);
+        assert_eq!(registry.subscriber_count(), 0);
+    }
 }

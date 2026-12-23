@@ -67,6 +67,11 @@ pub trait Backend: Send + Sync + 'static {
         ctx: ConnCtx,
         out: &mut dyn EventSink,
     ) -> Result<ResponseData, ApiError>;
+
+    /// 连接结束（对端关闭、读错误或写泵断开标记）时调用一次，让 Backend
+    /// 注销这条连接名下的订阅（Watch / 日志跟随）。空闲服务的日志跟随
+    /// 永远等不到推送失败，不显式注销就泄漏（Task 17 重连场景实测）。
+    fn connection_closed(&self, _ctx: ConnCtx) {}
 }
 
 /// 守护进程启动期的错误。已经在跑的实例走 [`DaemonError::AlreadyRunning`]，

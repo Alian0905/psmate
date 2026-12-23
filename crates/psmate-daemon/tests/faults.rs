@@ -562,6 +562,83 @@ fn daemon_exits_after_idle_without_clients_or_children() {
     env.assert_no_leftovers();
 }
 
+/// Task 17 重连场景的回归：空闲服务的日志跟随订阅没有推送失败可依赖，
+/// 连接结束时必须显式注销。泄漏的后果有两个：订阅连着写泵不释放（实测
+/// RSS 46→48→61 MiB 爬升），以及空闲退出的 subscriber_count 永远不归零。
+/// 本测试走第二条路端到端钉住：反复建断 `logs -f` 之后，daemon 必须能
+/// 空闲退出（退不了就是订阅还挂着）。
+#[test]
+fn churned_logs_follows_allow_idle_exit() {
+    let mut env = TestEnv::new("f-churn-idle");
+    let cwd = make_dir(&env, "proj");
+
+    // 后台托管一个常驻服务（日志跟着它订阅；服务本身安静，没有任何
+    // 推送，正是泄漏场景）。run 是前台命令，后台起并跟踪。
+    let mut run = env
+        .psmate_command(&[
+            "run",
+            "--name",
+            "churn",
+            "--cwd",
+            cwd.to_str().expect("cwd 可转字符串"),
+            "--",
+            "sleep",
+            "300",
+        ])
+        .env("PSMATE_IDLE_EXIT_SECONDS", "2")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("psmate run 应能启动");
+    let run_cli_pid = run.id() as i32;
+    env.track("run 的 CLI", run_cli_pid);
+
+    // 等 ls 里能看到这个服务（daemon 冷启动 + 采样入快照，手工实测约
+    // 4 秒，给 15 秒余量）。
+    let id_row = env.wait_ls_until(
+        "churn 出现在 ls --json",
+        Duration::from_secs(15),
+        false,
+        |rows| rows.iter().find(|row| row["name"] == "churn").cloned(),
+    );
+    let id = id_row["id"].as_str().expect("服务行应带 id").to_string();
+
+    // 反复建断 logs -f：每次都是「订阅注册 → 客户端被杀 → 连接结束」。
+    for _ in 0..12 {
+        let mut logs = env
+            .psmate_command(&["logs", &id, "-f"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("psmate logs 应能启动");
+        thread::sleep(Duration::from_millis(600));
+        logs.kill().expect("杀掉 logs -f");
+        let _ = logs.wait();
+    }
+
+    // 停掉托管服务：此后 daemon 进入空闲（无订阅、无托管）。
+    let stop = env.run_psmate(&["stop", "churn"]);
+    assert_eq!(
+        stop.status.code(),
+        Some(0),
+        "停止 churn 应成功：{}",
+        String::from_utf8_lossy(&stop.stderr)
+    );
+    let _ = run.wait();
+
+    // 订阅若还挂着，subscriber_count 永远不归零，daemon 退不了。
+    let daemon_pid = env.track_daemon_pid().expect("守护进程应在跑");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while pid_alive(daemon_pid) {
+        assert!(
+            Instant::now() < deadline,
+            "churn 后守护进程应空闲退出（15 秒内没退，说明日志跟随订阅泄漏，pid {daemon_pid}）"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+    env.assert_no_leftovers();
+}
+
 /// Deferred ①：ensure_daemon 拉起的 daemon 必须 setsid——终端 Ctrl-C
 /// （SIGINT 发给整个前台进程组）时 daemon 还活着、服务还能正常停。
 /// 测试只对自己 spawn 的带标记进程组发信号。
