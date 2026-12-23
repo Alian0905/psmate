@@ -58,6 +58,25 @@ pub fn idle_exit_after() -> Duration {
         None => IDLE_EXIT_AFTER,
     }
 }
+
+/// 保留清理巡检的默认间隔：按 `settings.log_retention_days` 清过期的
+/// 托管日志（定稿第 7 节「日志保留」；终审 Important #2——设置存了但
+/// 没有任何东西按它清理）。测试用 `PSMATE_RETENTION_SWEEP_SECONDS`
+/// 缩短。
+const RETENTION_SWEEP_INTERVAL: Duration = Duration::from_secs(3600);
+
+/// 保留清理巡检的间隔。默认 1 小时；环境变量
+/// `PSMATE_RETENTION_SWEEP_SECONDS` 可以覆盖（非正整数回默认）。
+fn retention_sweep_interval() -> Duration {
+    match std::env::var("PSMATE_RETENTION_SWEEP_SECONDS")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .filter(|secs| *secs > 0)
+    {
+        Some(secs) => Duration::from_secs(secs),
+        None => RETENTION_SWEEP_INTERVAL,
+    }
+}
 /// 空闲检查的巡检间隔。
 const IDLE_CHECK: Duration = Duration::from_secs(5);
 /// Shutdown 应答写出去之后留的退出缓冲。
@@ -291,6 +310,31 @@ impl OpsBackend {
             });
         if let Err(err) = spawned {
             tracing::warn!("空闲巡检线程起不来（{err}），守护进程不会自动退出");
+        }
+    }
+
+    /// 保留清理巡检线程：按 `settings.log_retention_days` 清过期的托管
+    /// 日志（定稿第 7 节「日志保留 7 天」的落地；终审 Important #2——
+    /// 此前设置存了但没有任何东西按它清理）。清理只碰 LogStore 自己
+    /// 命名的文件，外部日志不动。
+    fn spawn_retention_sweeper(self: &Arc<Self>) {
+        let backend = Arc::clone(self);
+        let spawned = std::thread::Builder::new()
+            .name("psmate-retention".to_string())
+            .spawn(move || loop {
+                std::thread::sleep(retention_sweep_interval());
+                let days = backend.store.get().settings.log_retention_days;
+                let now_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or_default();
+                let removed = backend.logs.purge_older_than(days, now_ms);
+                if removed > 0 {
+                    tracing::info!(removed, days, "已按保留天数清理过期托管日志");
+                }
+            });
+        if let Err(err) = spawned {
+            tracing::warn!("保留清理巡检线程起不来（{err}），过期日志只能等总量上限触发清理");
         }
     }
 
@@ -932,6 +976,7 @@ pub fn assemble(home: &PsmateHome) -> Arc<OpsBackend> {
     }
 
     backend.spawn_idle_watcher();
+    backend.spawn_retention_sweeper();
     tracing::info!("控制操作后端已组装");
     backend
 }

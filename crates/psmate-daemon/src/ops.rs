@@ -131,8 +131,19 @@ pub async fn cleanup_orphans(
             continue; // 容器行等没有 pid 的孤儿无从谈起
         };
         if row.managed {
-            // 托管的孤儿：Supervisor::terminate 自带 R-10（只停自己 spawn 的）。
-            match sup.terminate(&row.id).await {
+            // 托管的孤儿：Supervisor 自带 R-10（只停自己 spawn 的）。行 id
+            // 可能带 `-2` 后缀（同键多实例），先按 pid 定位到具体运行实例
+            // 再停——直接按键 terminate 只会停到最新的那个，较老的实例
+            // 收不回（终审 Important #1）。定位不到运行条目（如 daemon
+            // 重启后未重挂）再退回按键/观察路径。
+            let run_id = sup
+                .run_id_by_pid(pid)
+                .or_else(|| sup.resolve_display(&row.id));
+            let outcome = match run_id {
+                Some(run_id) => sup.terminate_run_id(&run_id).await.map(|_| ()),
+                None => sup.terminate(&row.id).await,
+            };
+            match outcome {
                 Ok(()) => {
                     stopped += 1;
                     freed_bytes += row.mem_bytes;

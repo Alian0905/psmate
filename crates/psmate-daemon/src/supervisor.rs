@@ -313,6 +313,18 @@ impl Supervisor {
         latest_by_key(&inner.runs, display_id).map(|(run_id, _)| run_id.clone())
     }
 
+    /// 按子进程 pid 找它对应的运行 id（`键#序号`）。孤儿回收按 pid 精确
+    /// 定位实例——显示 id 会被 engine 的编号规则影响，pid 是唯一不歧义
+    /// 的锚（终审 Important #1）。
+    pub fn run_id_by_pid(&self, pid: i32) -> Option<String> {
+        let inner = self.lock();
+        inner
+            .runs
+            .iter()
+            .find(|(_, entry)| entry.run.pid == pid)
+            .map(|(run_id, _)| run_id.clone())
+    }
+
     /// 停止（R-10）：SIGTERM 整组（含孙进程），5 秒没退 SIGKILL 整组；返回前
     /// 等到进程退出并把它从状态表移除。找不到键 ⇒ `NotFound`。
     ///

@@ -25,6 +25,13 @@ pub struct Identified {
 pub trait ProjectFs: Send + Sync {
     fn read(&self, path: &Path) -> Option<String>;
     fn exists(&self, path: &Path) -> bool;
+
+    /// 列一个目录里的条目名（不存在/不可读返回空）。给 `*.csproj` 这类
+    /// 通配清单用；默认实现返回空（内存假实现按需覆盖）。
+    fn read_dir_names(&self, path: &Path) -> Vec<String> {
+        let _ = path;
+        Vec::new()
+    }
 }
 
 /// 文件读取缓存。ProjectFs 拿不到修改时间，先按路径缓存（含 None）；
@@ -65,7 +72,7 @@ const EXCLUDED_ARGS: &[&str] = &[
 ];
 
 /// 开发清单文件：兜底判定时项目根里要有其中之一。
-/// `*.csproj` 要列目录才能匹配通配，ProjectFs 还没有列目录能力，Task 11 扩接口时补。
+/// `*.csproj` 是通配，走 [`ProjectFs::read_dir_names`] 单独判。
 const MANIFEST_FILES: &[&str] = &[
     "package.json",
     "pom.xml",
@@ -513,7 +520,12 @@ pub fn identify(
     // 兜底：在监听端口，且工作目录在一个带开发清单文件的项目里。
     if !p.ports.is_empty() {
         if let Some(root) = p.cwd.as_deref().and_then(project_root) {
-            if MANIFEST_FILES.iter().any(|m| fs.exists(&root.join(m))) {
+            let has_manifest = MANIFEST_FILES.iter().any(|m| fs.exists(&root.join(m)))
+                || fs
+                    .read_dir_names(&root)
+                    .iter()
+                    .any(|name| name.ends_with(".csproj"));
+            if has_manifest {
                 return Some(Identified {
                     name: p.exe.clone(),
                     runtime: Runtime::Other,

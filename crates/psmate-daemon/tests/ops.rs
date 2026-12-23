@@ -11,9 +11,11 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use common::TestEnv;
 use psmate_core::model::{OutputTarget, ProcInfo, ProcTable};
@@ -801,6 +803,88 @@ async fn cleanup_stops_only_orphans() {
 }
 
 // ---------------------------------------------------------------------------
+// 补充测试：cleanup_stops_suffixed_managed_orphans（终审 Important #1：
+// 同键多实例的托管孤儿，`-2` 后缀行必须停到对的实例，不能停最新代替）
+// ---------------------------------------------------------------------------
+
+/// 造一条托管孤儿行（managed=true + Orphan 告警）。
+fn mk_managed_orphan_row(id: &str, pid: i32, mem_bytes: u64, started_at_ms: i64) -> Service {
+    let mut row = mk_row(id, Some(pid), mem_bytes, true, started_at_ms);
+    row.managed = true;
+    row.restartable = true;
+    row
+}
+
+#[tokio::test]
+async fn cleanup_stops_suffixed_managed_orphans() {
+    let mut env = TestEnv::new("ops-cleanup-suffix");
+    let sup = make_supervisor(&env);
+    let cwd = env.root().join("dup");
+    std::fs::create_dir_all(&cwd).expect("建目录失败");
+    let spec = || RunSpec {
+        argv: vec!["/bin/sleep".to_string(), "60".to_string()],
+        cwd: cwd.clone(),
+        env: BTreeMap::new(),
+        name: Some("dup".to_string()),
+        launcher: None,
+    };
+    // 同规格两次 spawn：同键、显示 id 分别是裸键和 `键-2`。
+    let run1 = sup
+        .spawn(spec(), Arc::new(NullSink))
+        .await
+        .expect("实例 1 应启动");
+    let run2 = sup
+        .spawn(spec(), Arc::new(NullSink))
+        .await
+        .expect("实例 2 应启动");
+    assert_eq!(run1.key, run2.key, "同规格应同键");
+    env.track("托管实例 1", run1.pid);
+    env.track("托管实例 2", run2.pid);
+
+    // 两个实例都是孤儿（快照行手工标注 Orphan），id 分别为裸键和 `-2` 后缀。
+    let key = run1.key.clone();
+    let bare_row = mk_managed_orphan_row(
+        &key,
+        run1.pid,
+        1_000,
+        process_start_secs(run1.pid).expect("实例 1 应有启动时刻") as i64 * 1000,
+    );
+    let suffix_row = mk_managed_orphan_row(
+        &format!("{key}-2"),
+        run2.pid,
+        2_000,
+        process_start_secs(run2.pid).expect("实例 2 应有启动时刻") as i64 * 1000,
+    );
+    let snapshot = mk_snapshot(vec![bare_row, suffix_row]);
+    let table = ProcTable {
+        procs: vec![real_proc_entry(run1.pid), real_proc_entry(run2.pid)],
+        sampled_at_ms: 0,
+    };
+
+    let report = cleanup_orphans(
+        &snapshot,
+        &table,
+        &sup,
+        &psmate_daemon::ops::RealSignal,
+        Duration::from_secs(3),
+    )
+    .await
+    .expect("cleanup_orphans 不应报错");
+    assert_eq!(
+        report.stopped, 2,
+        "两个托管孤儿都应被停掉（旧实现只会停到最新的那个）"
+    );
+
+    // 进程组收尾有毫秒级延迟，给一次短宽限。
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!pid_alive(run1.pid), "裸键实例（较老）应被停");
+    assert!(!pid_alive(run2.pid), "`-2` 后缀实例（较新）应被停");
+    assert!(sup.get(&run1.key).is_none(), "两个实例都该从运行表移除");
+
+    env.assert_no_leftovers();
+}
+
+// ---------------------------------------------------------------------------
 // 补充测试 A：spawn_natural_exit_is_recorded（退出感知，单元级）
 // ---------------------------------------------------------------------------
 
@@ -966,5 +1050,74 @@ fn server_rejects_oversized_line() {
             stop_services: false,
         })
         .ok();
+    env.assert_no_leftovers();
+}
+
+// ---------------------------------------------------------------------------
+// 补充测试：retention_sweep_removes_expired_logs（终审 Important #2：
+// 「日志保留 7 天」要真的有人按天数清理，不能只是存了个设置）
+// ---------------------------------------------------------------------------
+
+/// 把文件的修改时间改到指定时刻（replicate logs.rs 的同名帮手）。
+fn ops_set_mtime(path: &Path, at: SystemTime) {
+    let file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .expect("打开文件以设置时间失败");
+    file.set_times(std::fs::FileTimes::new().set_accessed(at).set_modified(at))
+        .expect("设置文件时间失败");
+}
+
+#[test]
+fn retention_sweep_removes_expired_logs() {
+    let mut env = TestEnv::new("ops-retention");
+    // 保留清理巡检间隔缩到 1 秒（默认 1 小时），空闲退出不动（60 秒）。
+    let out = env.run_psmate_env(&["ls"], &[("PSMATE_RETENTION_SWEEP_SECONDS", Some("1"))]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "ls 应拉起守护进程并成功，stderr：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // 托管日志的形状：16 位十六进制键 .log。一个 10 天前（过期），一个
+    // 刚写（保留）；旁边一个 daemon.log 不是托管日志，永远不动。
+    let logs_dir = env.root().join("logs");
+    std::fs::create_dir_all(&logs_dir).expect("建日志目录失败");
+    let old_ours = logs_dir.join("1111111111111111.log");
+    let fresh_ours = logs_dir.join("2222222222222222.log");
+    let foreign = logs_dir.join("daemon.log");
+    for path in [&old_ours, &fresh_ours, &foreign] {
+        std::fs::write(path, "x".repeat(64)).expect("写日志文件失败");
+    }
+    let ten_days_ago_ms = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .expect("系统时钟应正常")
+        .as_millis() as i64
+        - 10 * 86_400_000;
+    let ten_days_ago = SystemTime::UNIX_EPOCH + Duration::from_millis(ten_days_ago_ms as u64);
+    ops_set_mtime(&old_ours, ten_days_ago);
+    ops_set_mtime(&foreign, ten_days_ago);
+
+    // 巡检 1 秒一轮，8 秒足够（正常一轮就清）。
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while old_ours.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "过期的托管日志应被保留清理巡检删掉（8 秒内没删）"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+    assert!(fresh_ours.exists(), "没过期的托管日志不应动");
+    assert!(foreign.exists(), "daemon.log 不是托管日志，不应动");
+
+    // 收尾：停掉守护进程（无托管服务，直接 stop）。
+    let stop = env.run_psmate(&["daemon", "stop"]);
+    assert_eq!(
+        stop.status.code(),
+        Some(0),
+        "daemon stop 应成功：{}",
+        String::from_utf8_lossy(&stop.stderr)
+    );
     env.assert_no_leftovers();
 }

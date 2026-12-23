@@ -16,6 +16,8 @@ use psmate_proto::{Category, Runtime};
 struct FakeFs {
     files: HashMap<PathBuf, String>,
     exists: HashSet<PathBuf>,
+    /// read_dir_names 的假数据：目录 → 条目名。
+    dirs: HashMap<PathBuf, Vec<String>>,
 }
 
 impl FakeFs {
@@ -23,6 +25,7 @@ impl FakeFs {
         FakeFs {
             files: HashMap::new(),
             exists: HashSet::new(),
+            dirs: HashMap::new(),
         }
     }
 
@@ -38,6 +41,15 @@ impl FakeFs {
         self.exists.insert(path.to_path_buf());
         self
     }
+
+    /// 标记一次目录列表结果（read_dir_names 的假实现数据）。
+    fn with_dir_listing(mut self, path: &Path, names: &[&str]) -> FakeFs {
+        self.dirs.insert(
+            path.to_path_buf(),
+            names.iter().map(|n| n.to_string()).collect(),
+        );
+        self
+    }
 }
 
 impl ProjectFs for FakeFs {
@@ -47,6 +59,10 @@ impl ProjectFs for FakeFs {
 
     fn exists(&self, path: &Path) -> bool {
         self.exists.contains(path) || self.files.contains_key(path)
+    }
+
+    fn read_dir_names(&self, path: &Path) -> Vec<String> {
+        self.dirs.get(path).cloned().unwrap_or_default()
     }
 }
 
@@ -274,6 +290,27 @@ fn unknown_listener_inside_git_project_is_other() {
         identify_of(target, &procs, &fs).expect("监听端口又在带开发清单的项目里，应兜底入列表");
     assert_eq!(got.name, "myapp");
     assert_eq!(got.runtime, Runtime::Other);
+    assert_eq!(got.category, Category::Other);
+}
+
+/// 终审 Important #3：`*.csproj` 通配清单（.NET 项目，文件名不定）。
+/// 兜底判定要能靠列目录发现它。
+#[test]
+fn unknown_listener_in_csproj_project_is_other() {
+    let tmp = TempDir::new("classify-csproj");
+    std::fs::create_dir_all(tmp.path().join(".git")).expect("创建临时目录失败");
+    let fs = FakeFs::new().with_dir_listing(tmp.path(), &["App.csproj", "README.md"]);
+    let p = proc(
+        502,
+        1,
+        "dotapp",
+        &["/usr/local/bin/dotapp", "--urls", "http://*:5010"],
+        Some(tmp.path()),
+        &[5010],
+    );
+    let procs = table_of(vec![p]);
+    let target = procs.get(502).expect("进程在表里");
+    let got = identify_of(target, &procs, &fs).expect("csproj 也是开发清单，应兜底入列表");
     assert_eq!(got.category, Category::Other);
 }
 

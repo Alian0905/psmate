@@ -109,6 +109,15 @@ impl ProjectFs for RealFs {
     fn exists(&self, path: &Path) -> bool {
         path.exists()
     }
+
+    fn read_dir_names(&self, path: &Path) -> Vec<String> {
+        std::fs::read_dir(path)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect()
+    }
 }
 
 /// 组装器。无系统调用，跨轮只记三样：新发现登记簿、每个进程最近一次的
