@@ -79,3 +79,8 @@ export function useDaemon(): {
 
   return { conn, snapshot, stale, canAct, lastSeq };
 }
+
+export interface ApiError {
+  code: string;
+  message: string;
+}
