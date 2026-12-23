@@ -275,6 +275,7 @@ impl OpsBackend {
                 name,
             } => self.run(argv, cwd, env, name, ctx.peer_pid),
             Request::Logs { id, tail, follow } => self.logs_req(&id, tail, follow, ctx),
+            Request::ExitStatus { id } => self.exit_status(&id),
             Request::CleanupOrphans => self.cleanup_orphans(),
             Request::SetMeta {
                 id,
@@ -450,14 +451,7 @@ impl OpsBackend {
             .block_on(self.sup.spawn(run_spec, sink))?;
         // ManagedSpec.env 本来就只有白名单键，再过一道是幂等的。
         let env_for_state = filter_env(&spec.env);
-        self.record_spawn(
-            &run.key,
-            spec.argv,
-            spec.cwd,
-            env_for_state,
-            run.pid,
-            run.start_secs,
-        );
+        self.record_spawn(&run, spec.argv, spec.cwd, env_for_state, None);
         Ok(())
     }
 
@@ -483,7 +477,7 @@ impl OpsBackend {
             argv: argv.clone(),
             cwd: cwd.clone(),
             env,
-            name,
+            name: name.clone(),
             launcher,
         };
         let sink = Arc::new(ManagedSink {
@@ -493,44 +487,49 @@ impl OpsBackend {
             .sup
             .runtime()
             .block_on(self.sup.spawn(run_spec, sink))?;
-        self.record_spawn(&run.key, argv, cwd, env_for_state, run.pid, run.start_secs);
+        self.record_spawn(&run, argv, cwd, env_for_state, name);
         Ok(ResponseData::ManagedId { id: run.key })
     }
 
     /// spawn 成功后的共同收尾：ManagedSpec 写进 state（last_exit 清零——
-    /// 新启动让旧的退出记录过期）+ 日志第一行启动标记。进程已经起来了，
-    /// state 写不进去（只读模式）只记日志不回滚。
+    /// 新启动让旧的退出记录过期）+ `--name` 写进 meta.name（R-4：托管行的
+    /// 名字用 `--name` 指定的那个，下一轮 ingest 的 apply_meta 生效；没有
+    /// 这个，快照行显示的是进程推导名，和 run 命令里给的名字对不上）+
+    /// 日志第一行启动标记。进程已经起来了，state 写不进去（只读模式）只
+    /// 记日志不回滚。
     fn record_spawn(
         &self,
-        key: &str,
+        run: &crate::engine::ManagedRun,
         argv: Vec<String>,
         cwd: std::path::PathBuf,
         env: BTreeMap<String, String>,
-        pid: i32,
-        start_secs: u64,
+        name: Option<String>,
     ) {
         if let Err(err) = self.store.update(|state| {
-            let meta = state.services.entry(key.to_string()).or_default();
+            let meta = state.services.entry(run.key.clone()).or_default();
             meta.managed = Some(ManagedSpec {
                 argv: argv.clone(),
                 cwd,
                 env,
-                last_pid: Some(pid),
-                last_start_secs: Some(start_secs),
+                last_pid: Some(run.pid),
+                last_start_secs: Some(run.start_secs),
                 last_exit: None,
                 last_stopped_at_ms: None,
             });
+            if let Some(name) = name {
+                meta.name = Some(name);
+            }
             Ok(())
         }) {
-            tracing::warn!(key, error = %err, "ManagedSpec 写不进状态文件（进程已在跑）");
+            tracing::warn!(key = %run.key, error = %err, "ManagedSpec 写不进状态文件（进程已在跑）");
         }
         let line = LogLine {
             t_ms: now_ms(),
             level: Level::Info,
             text: format!("$ psmate run -- {}", argv.join(" ")),
         };
-        let _ = self.logs.push(key, line.clone());
-        self.registry.push_log_lines(key, &[line]);
+        let _ = self.logs.push(&run.key, line.clone());
+        self.registry.push_log_lines(&run.key, &[line]);
     }
 
     fn logs_req(
@@ -547,6 +546,14 @@ impl OpsBackend {
             }
         }
         Ok(ResponseData::LogLines { lines })
+    }
+
+    /// 托管服务的退出码（ExitStatus，Task 15 的 CLI run 用）：读 Supervisor
+    /// 的退出记录；还没有记录（进程没退、键没见过）回 -1，即 wait_exit 的
+    ///「从来没见过」语义，CLI 侧映射成操作失败。
+    fn exit_status(&self, id: &str) -> Result<ResponseData, ApiError> {
+        let code = self.sup.last_exit(id).map(|(code, _)| code).unwrap_or(-1);
+        Ok(ResponseData::ExitCode { code })
     }
 
     fn cleanup_orphans(&self) -> Result<ResponseData, ApiError> {

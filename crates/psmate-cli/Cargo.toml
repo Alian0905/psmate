@@ -5,3 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+
+# 命令名按定稿第 2 节是 psmate（不是包名 psmate-cli）；Task 15 实施时补上。
+[[bin]]
+name = "psmate"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+libc = { workspace = true }
+psmate-core = { workspace = true }
+psmate-proto = { workspace = true }
+serde_json = { workspace = true }
+signal-hook = { workspace = true }

@@ -236,6 +236,10 @@ impl Supervisor {
                     child: Arc::clone(&child),
                 },
             );
+            // 新实例一开始没有「上次退出」可查：清掉同键上一轮的退出记录。
+            // 不清的话，Task 15 CLI run 的 ExitStatus 轮询兜底会在第一次
+            // 轮询就拿到上一轮的码误判退出（同键复跑场景，审查端到端复现）。
+            inner.exits.remove(&key);
             seq
         };
         let run_id = format!("{key}#{seq}");

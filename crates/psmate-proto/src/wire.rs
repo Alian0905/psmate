@@ -82,6 +82,10 @@ pub enum Request {
     },
     /// 看日志。tail 是行数，follow 为 true 时后续以 Log 事件推送。
     Logs { id: String, tail: u32, follow: bool },
+    /// 取托管服务的退出码（Task 15 的 CLI run 在 Done 之后用）。id 是 Run
+    /// 返回的服务键；守护进程读 Supervisor 的退出记录，还没有记录时回 -1
+    ///（wait_exit 的「从来没见过」语义，CLI 映射成操作失败）。
+    ExitStatus { id: String },
     /// 回收全部孤儿（定稿 R-7）。
     CleanupOrphans,
     /// 改元数据。None 的字段保持不变。
@@ -120,6 +124,10 @@ pub enum ResponseData {
     Snapshot(Box<Snapshot>),
     /// Logs（不跟随）：按时间正序的最后若干行。
     LogLines { lines: Vec<LogLine> },
+    /// ExitStatus：托管服务的归一化退出码；-1 表示还没有退出记录。
+    /// 用结构体变体而不是 newtype：ResponseData 是 internally-tagged 枚举，
+    /// 标签化的标量 newtype 变体 serde 序列化不了。
+    ExitCode { code: i32 },
     /// Run：新托管服务的稳定键。
     ManagedId { id: String },
     /// Groups：全部分组。

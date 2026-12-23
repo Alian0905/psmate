@@ -286,6 +286,20 @@ impl Engine {
             };
             rows.push(stopped_row(&run.key, spec, last_rows.get(&run.key)));
         }
+        // Supervisor 里已经没有条目、但 state 托管过的键也要有停止行：
+        // 自然退出时退出感知会立刻删掉活行（上面 exited 拿不到），守护进程
+        // 重启后更没有 ManagedRun 可言——state 里托管过、这一轮又没有行的
+        // 键，统一从 ManagedSpec 恢复（AC-10：重启后在"已停止"里，能一键
+        // 启动）。本轮已有行（活行、exited 行）的键跳过，避免重复。
+        for (key, meta) in &state.services {
+            let Some(spec) = meta.managed.as_ref() else {
+                continue;
+            };
+            if rows.iter().any(|row| row.id == *key) {
+                continue;
+            }
+            rows.push(stopped_row(key, spec, last_rows.get(key)));
+        }
 
         // 六、state 叠加：改名、分类、分组；忽略的直接不输出。
         let mut kept: Vec<Service> = Vec::with_capacity(rows.len());

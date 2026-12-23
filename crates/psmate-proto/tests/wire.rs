@@ -161,6 +161,9 @@ fn every_request_round_trips() {
             tail: 200,
             follow: false,
         },
+        Request::ExitStatus {
+            id: "a1b2c3d4".to_string(),
+        },
         Request::CleanupOrphans,
         Request::SetMeta {
             id: "a1b2c3d4".to_string(),
@@ -267,6 +270,10 @@ fn response_and_event_shapes_are_stable() {
         json!({"type": "managed_id", "id": "a1b2c3d4"})
     );
     assert_eq!(
+        serde_json::to_value(ResponseData::ExitCode { code: 137 }).unwrap(),
+        json!({"type": "exit_code", "code": 137})
+    );
+    assert_eq!(
         serde_json::to_value(ResponseData::Groups {
             groups: vec![Group {
                 id: "g-dev".to_string(),
@@ -367,6 +374,12 @@ fn response_and_event_shapes_are_stable() {
             follow: true,
         },
         json!({"cmd": "logs", "args": {"id": "a1b2c3d4", "tail": 200, "follow": true}}),
+    );
+    assert_shape(
+        &Request::ExitStatus {
+            id: "a1b2c3d4".to_string(),
+        },
+        json!({"cmd": "exit_status", "args": {"id": "a1b2c3d4"}}),
     );
     assert_shape(
         &Request::Groups {
