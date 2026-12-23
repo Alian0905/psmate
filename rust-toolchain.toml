@@ -1,0 +1,4 @@
+# PSMate 固定的 Rust 工具链版本，同值写入根 Cargo.toml 的 [workspace.package] rust-version。
+# 更换版本时两处一起改，并同步 docs/adr/0001-技术基线.md。
+[toolchain]
+channel = "1.100.1"

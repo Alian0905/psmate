@@ -1,0 +1,26 @@
+# cargo-deny 配置：许可、来源、RustSec 漏洞通报。
+# 许可允许清单是任务书定的九项；`cargo deny check` 报出清单外的许可时，
+# 逐个判断后加进白名单，理由写进 docs/adr/0001-技术基线.md。
+
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+]
+
+# 来源只允许 crates.io，git 依赖一律拒绝。
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

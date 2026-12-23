@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/psmate-proto",
+    "crates/psmate-core",
+    "crates/psmate-daemon",
+    "crates/psmate-cli",
+]
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.100.1"
+
+# 依赖只在这里声明一次，各 crate 用 workspace = true 继承。版本以当天 cargo add 解析的为准。
+[workspace.dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+schemars = "0.8.22"
+sha2 = "0.11.3"
+libc = "0.2"
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+psmate-proto = { path = "crates/psmate-proto" }
+psmate-core = { path = "crates/psmate-core" }
+clap = { version = "4", features = ["derive"] }
+signal-hook = "0.3"
+sysinfo = "0.37"
+tokio = { version = "1.55.0", features = [
+    "rt-multi-thread",
+    "macros",
+    "process",
+    "sync",
+    "time",
+    "io-util",
+] }

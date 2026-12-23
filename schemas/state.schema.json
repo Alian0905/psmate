@@ -1,0 +1,229 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "State",
+  "description": "状态文件顶层结构：设置、分组、每个服务键的元数据。 缺字段一律用各自类型的默认值，容忍手改文件少写字段。",
+  "type": "object",
+  "properties": {
+    "groups": {
+      "description": "服务分组。",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Group"
+      }
+    },
+    "schema_version": {
+      "description": "schema 版本号，见 STATE_VERSION。",
+      "default": 1,
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "services": {
+      "description": "每个服务键（key::service_key）对应的用户数据。",
+      "default": {},
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/ServiceMeta"
+      }
+    },
+    "settings": {
+      "description": "应用设置。",
+      "default": {
+        "log_retention_days": 7,
+        "login_item": true,
+        "menubar_mode": "both",
+        "notify_new": true
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/Settings"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "Category": {
+      "description": "服务分类：前端、后端、常驻、其他（定稿 R-2）。 JsonSchema 供 psmate-core 的 state.json schema 使用。",
+      "type": "string",
+      "enum": [
+        "frontend",
+        "backend",
+        "resident",
+        "other"
+      ]
+    },
+    "Group": {
+      "description": "服务分组：id 是稳定标识，name 是显示名。分组只用于筛选，不影响服务本身。",
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "description": "分组的稳定标识。",
+          "type": "string"
+        },
+        "name": {
+          "description": "分组的显示名。",
+          "type": "string"
+        }
+      }
+    },
+    "ManagedSpec": {
+      "description": "托管服务的启动信息。env 只允许白名单键（理由见模块注释），parse 时 其余键静默丢弃。",
+      "type": "object",
+      "required": [
+        "argv",
+        "cwd",
+        "env"
+      ],
+      "properties": {
+        "argv": {
+          "description": "启动命令及参数。",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cwd": {
+          "description": "工作目录。",
+          "type": "string"
+        },
+        "env": {
+          "description": "只保留白名单键的环境变量。",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "last_exit": {
+          "description": "最近一次的退出码。",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "last_pid": {
+          "description": "最近一次启动的 pid。",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "last_start_secs": {
+          "description": "最近一次启动的时间（进程 start_secs，和进程表对齐用）。",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "last_stopped_at_ms": {
+          "description": "最近一次停止的时间（毫秒时间戳）。",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      }
+    },
+    "MenuBarMode": {
+      "description": "菜单栏显示模式（定稿第 7 节）：两者都显示、只显示计数、只显示内存。 默认两者都显示。",
+      "type": "string",
+      "enum": [
+        "both",
+        "count",
+        "mem"
+      ]
+    },
+    "ServiceMeta": {
+      "description": "每个服务键的用户数据：改名、分类、分组、忽略，以及托管服务的启动信息。 Default 是 Task 14 的 SetMeta/Ignore 用 `entry().or_default()` 建条目 需要的（全新键先落一份全 None 的元数据）。",
+      "type": "object",
+      "required": [
+        "ignored"
+      ],
+      "properties": {
+        "category": {
+          "description": "用户手动指定的分类，None 表示按识别规则自动归类。",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Category"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "group_id": {
+          "description": "所属分组 id，None 表示未分组。",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignored": {
+          "description": "是否忽略（不显示在列表里）。",
+          "type": "boolean"
+        },
+        "managed": {
+          "description": "托管服务的启动信息，非托管为 None。",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ManagedSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "用户改的显示名，None 表示用原名。",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Settings": {
+      "description": "应用设置。Default 是定稿第 7 节的默认值：登录启动、新服务通知开、 菜单栏两者都显示、日志保留 7 天；也是 state.json 里缺字段时的取值来源。",
+      "type": "object",
+      "required": [
+        "log_retention_days",
+        "login_item",
+        "menubar_mode",
+        "notify_new"
+      ],
+      "properties": {
+        "log_retention_days": {
+          "description": "日志保留天数，取值限定 3、7、14、30（校验在 psmate-core 的 state::parse）。",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "login_item": {
+          "description": "登录时自动启动 PSMate。",
+          "type": "boolean"
+        },
+        "menubar_mode": {
+          "description": "菜单栏显示模式。",
+          "allOf": [
+            {
+              "$ref": "#/definitions/MenuBarMode"
+            }
+          ]
+        },
+        "notify_new": {
+          "description": "有新服务出现时发通知。",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

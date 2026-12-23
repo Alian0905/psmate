@@ -1,0 +1,86 @@
+{
+  "comment": "Task 3 启动者探测夹具。由 spikes/collect 的 probe 子命令产出，六种来源各一条。verified=false 的条目只有 expected 和补验方式，没有祖先进程数据；psmate-core 的 launcher 测试只对 verified=true 的条目断言，未验证条目跳过并允许断言规则来源标注。exe 路径已脱敏（用户主目录已替换为 /Users/xxx）。判定规则见 docs/adr/0002。",
+  "collected_at": "2026-12-23",
+  "machine": "macOS 14.5, Apple Silicon (arm64)",
+  "probe_version": "spikes/collect 0.1.0 (release)",
+  "entries": [
+    {
+      "source": "zcode",
+      "verified": true,
+      "expected": "zcode",
+      "collected_at": "2026-12-23",
+      "ancestors": [
+        { "pid": 75424, "name": "collect", "exe": "/Users/xxx/OpenIdeaProjects/Rust/spikes/collect/target/release/collect" },
+        { "pid": 75422, "name": "zsh", "exe": "/bin/zsh" },
+        { "pid": 48710, "name": "ZCode Helper", "exe": "/Applications/ZCode.app/Contents/Frameworks/ZCode Helper.app/Contents/MacOS/ZCode Helper" },
+        { "pid": 2294, "name": "ZCode Helper", "exe": "/Applications/ZCode.app/Contents/Frameworks/ZCode Helper.app/Contents/MacOS/ZCode Helper" },
+        { "pid": 1984, "name": "ZCode", "exe": "/Applications/ZCode.app/Contents/MacOS/ZCode" },
+        { "pid": 1, "name": "launchd", "exe": "/sbin/launchd" }
+      ],
+      "env_var_names": [
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PROJECT_DIR",
+        "CLAUDE_SESSION_ID",
+        "IDEA_VM_OPTIONS",
+        "ZCODE_APP_VERSION",
+        "ZCODE_BASE_URL",
+        "ZCODE_BFS_BINARY",
+        "ZCODE_BUILD_COMMIT_ID",
+        "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE",
+        "ZCODE_CLIENT_LANGUAGE",
+        "ZCODE_CUA_BUNDLED_HELPER_APP_PATH",
+        "ZCODE_CUA_LAUNCHER_PID",
+        "ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED",
+        "ZCODE_ENV",
+        "ZCODE_GEN_UI_OUTPUT_ROOT",
+        "ZCODE_OFFICIAL_ENDPOINT",
+        "ZCODE_OFFICIAL_ENDPOINT_TOKEN",
+        "ZCODE_PERSONAL_PROVIDER_CONFIG_FILE",
+        "ZCODE_PREINSTALLED_TOOLS_AVAILABLE",
+        "ZCODE_PROCESS_LABEL",
+        "ZCODE_PROJECT_DIR",
+        "ZCODE_RG_BINARY",
+        "ZCODE_RUNTIME_ENV",
+        "ZCODE_SESSION_ID",
+        "ZCODE_UGREP_BINARY",
+        "__CFBundleIdentifier"
+      ],
+      "note": "真实数据。要点：ZCode 会话的环境里同时存在 CLAUDE_*（ZCode 兼容层设置）和 IDEA_VM_OPTIONS（从登录环境继承），单看环境变量名会误判；祖先链 exe 路径含 ZCode.app 是最可靠信号。规则顺序见 ADR-0002。"
+    },
+    {
+      "source": "codex",
+      "verified": false,
+      "expected": "codex",
+      "note": "本机未安装 codex（command -v codex 无结果，npm 全局、~/.local/bin、/usr/local/bin、/opt/homebrew/bin 均无）。待用户在装有 Codex CLI 的环境跑 probe 补数据；祖先 exe 与环境变量规则按公开资料写入 ADR-0002，标注未验证。",
+      "probe_command": "spikes/collect/target/release/collect probe"
+    },
+    {
+      "source": "claude_code",
+      "verified": false,
+      "expected": "claude_code",
+      "note": "本机未安装 claude CLI（command -v claude 无结果）。待用户在装有 Claude Code 的环境跑 probe 补数据；规则按公开资料写入 ADR-0002，标注未验证。注意 zcode 条目的教训：ZCode 等宿主可能设置 CLAUDE_* 兼容变量，判定要结合祖先 exe 路径。",
+      "probe_command": "spikes/collect/target/release/collect probe"
+    },
+    {
+      "source": "idea",
+      "verified": false,
+      "expected": "idea",
+      "note": "需要用户在 IntelliJ IDEA 内置终端（View > Tool Windows > Terminal）里跑 probe；主会话无法驱动 GUI（osascript 会触发自动化权限弹窗）。本机已装 IntelliJ IDEA.app。IDEA_VM_OPTIONS 变量在 ZCode 会话里也出现过（环境污染证据），判定 IDEA 必须以祖先 exe 路径或 __CFBundleIdentifier 值为准。",
+      "probe_command": "spikes/collect/target/release/collect probe"
+    },
+    {
+      "source": "terminal",
+      "verified": false,
+      "expected": "terminal",
+      "note": "需要用户在 Terminal.app 里跑 probe；主会话无法驱动 GUI（osascript 会触发自动化权限弹窗）。预期信号：TERM_PROGRAM=Apple_Terminal、__CFBundleIdentifier=com.apple.Terminal。",
+      "probe_command": "spikes/collect/target/release/collect probe"
+    },
+    {
+      "source": "iterm",
+      "verified": false,
+      "expected": "terminal",
+      "note": "本机未安装 iTerm2，需用户在其他有 iTerm 的机器跑 probe（没有 iTerm 可跳过此条）。预期信号：TERM_PROGRAM=iTerm.app、__CFBundleIdentifier=com.googlecode.iterm2。iTerm 与 Terminal 都归 Launcher::Terminal。",
+      "probe_command": "spikes/collect/target/release/collect probe"
+    }
+  ]
+}
