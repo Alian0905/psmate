@@ -196,6 +196,12 @@ impl TestEnv {
         });
     }
 
+    /// 把别的组件托管的进程记入跟踪表（Supervisor 的子进程：句柄在
+    /// Supervisor 内部，这里只记 pid，结束时必杀并核对无残留）。
+    pub fn track(&mut self, label: &str, pid: i32) {
+        self.track_pid(label, pid);
+    }
+
     /// 守护进程没起来时的诊断：杀掉、回收、读出 stderr，然后 panic。
     fn fail_with_diag(&mut self, msg: &str) -> ! {
         if let Some(tracked) = self.tracked.pop() {

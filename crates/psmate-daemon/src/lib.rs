@@ -4,15 +4,19 @@
 //! 托管子进程、日志、控制操作。独立于界面运行，界面和命令行都只是它的客户端。
 //!
 //! Task 10 只做骨架：单实例锁、socket 服务、进程身份核对、accept 循环。
-//! 采集、托管、控制操作在后续任务落地；tokio 等 Task 13 的 Supervisor 再加。
+//! Task 11 采集、Task 12 组装快照、Task 13 托管子进程（supervisor）和有界
+//! 日志（logs）已落地；控制操作在 Task 14 接线，tokio 的 accept 循环也在
+//! Task 14 一并改造。
 
 pub mod collect;
 pub mod engine;
 pub mod instance;
+pub mod logs;
 pub mod peer;
 pub mod sampling;
 pub mod seen;
 pub mod server;
+pub mod supervisor;
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;

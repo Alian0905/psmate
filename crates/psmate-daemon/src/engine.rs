@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
-use psmate_core::classify::{identify, strip_version_suffix, IdentifyCache, ProjectFs};
+use psmate_core::classify::{identify, IdentifyCache, ProjectFs};
 use psmate_core::hints::{exit_warning, port_hint};
 use psmate_core::key::{project_root, service_key};
 use psmate_core::launcher::{attribute, Attribution};
@@ -39,6 +39,7 @@ use psmate_proto::{
 
 use crate::collect::{BrewService, Container, RawSample};
 use crate::seen::Seen;
+use crate::supervisor::spec_name;
 
 /// 「启动中」的时间窗：活着、还没监听端口、启动不到 60 秒（定稿 R-11）。
 const STARTING_WINDOW_MS: i64 = 60_000;
@@ -76,6 +77,24 @@ impl Clone for ManagedRun {
             launcher: self.launcher.as_ref().map(clone_attr),
             log_tail: self.log_tail.clone(),
         }
+    }
+}
+
+/// 手动实现：Attribution（core 定义）没有 Debug，launcher 只标有无。
+impl std::fmt::Debug for ManagedRun {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ManagedRun")
+            .field("key", &self.key)
+            .field("pid", &self.pid)
+            .field("start_secs", &self.start_secs)
+            .field("pgid", &self.pgid)
+            .field("started_at_ms", &self.started_at_ms)
+            .field(
+                "launcher",
+                &self.launcher.as_ref().map(|_| "Attribution(..)"),
+            )
+            .field("log_tail", &self.log_tail)
+            .finish()
     }
 }
 
@@ -736,26 +755,4 @@ fn category_label(category: Category) -> &'static str {
         Category::Resident => "常驻",
         Category::Other => "其他",
     }
-}
-
-/// 从托管命令推服务名（state 里没存名字时的兜底）：`-jar` 取 jar 名去
-/// 版本段（去段规则用 core 的 `strip_version_suffix`，和活行识别共用同一
-/// 份判定，`server-SNAPSHOT.jar` 在两条路上都叫 `server`），否则取 argv[0]
-/// 的文件名去扩展名。
-fn spec_name(argv: &[String]) -> String {
-    if let Some(idx) = argv.iter().position(|arg| arg == "-jar") {
-        if let Some(jar) = argv.get(idx + 1) {
-            if let Some(stem) = Path::new(jar).file_stem().and_then(|name| name.to_str()) {
-                let stripped = strip_version_suffix(stem);
-                if !stripped.is_empty() {
-                    return stripped.to_string();
-                }
-            }
-        }
-    }
-    Path::new(argv.first().map(String::as_str).unwrap_or_default())
-        .file_stem()
-        .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .to_string()
 }
