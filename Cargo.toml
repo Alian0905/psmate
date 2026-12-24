@@ -30,7 +30,7 @@ psmate-proto = { path = "crates/psmate-proto" }
 psmate-core = { path = "crates/psmate-core" }
 clap = { version = "4", features = ["derive"] }
 signal-hook = "0.3"
-sysinfo = "0.37"
+sysinfo = "0.40"
 tokio = { version = "1.55.0", features = [
     "rt-multi-thread",
     "macros",
