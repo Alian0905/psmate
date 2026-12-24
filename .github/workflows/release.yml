@@ -18,6 +18,6 @@ jobs:
       - run: cargo build --release -p psmate-cli -p psmate-daemon --target aarch64-apple-darwin
       - run: pnpm build
       - run: PSMATE_HOME=$(mktemp -d) ./target/aarch64-apple-darwin/release/psmate ls --json
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           draft: true
