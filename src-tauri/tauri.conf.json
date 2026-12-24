@@ -13,7 +13,7 @@
         "title": "PSMate",
         "width": 820,
         "height": 640,
-        "visible": false
+        "visible": true
       }
     ],
     "security": {
