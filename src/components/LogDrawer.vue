@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } , computed } from "vue";
+import { computed } from "vue";
 import type { LogLine } from "../lib/daemon";
 import { messages_for, type Lang } from "../i18n";
 
