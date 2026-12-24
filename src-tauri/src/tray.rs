@@ -94,23 +94,14 @@ pub fn create(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 /// 快照到达后刷新托盘标题和告警态（bridge 线程调用）。
+/// 始终用模板图标（黑色圆点），告警态靠标题变宽提示用户，不做图标切换——
+/// macOS 菜单栏图标尺寸必须 ≤22pt，切到大图标会撑爆菜单栏。
 pub fn update_from_snapshot(app: &tauri::AppHandle, snap: &Snapshot, mode: MenuBarMode) {
     let Some(tray) = app.tray_by_id("main-tray") else {
         return;
     };
-    let (kind, title) = tray_view(snap, mode);
+    let (_kind, title) = tray_view(snap, mode);
     let _ = tray.set_title(Some(title));
-    // 告警态：换成非模板的实心色点（模板图在菜单栏里只能是单色）；
-    // set_icon_templated 一次设置图标和模板标记。
-    if kind == TrayIconKind::Warning {
-        // 告警态：非模板的实心色点（模板图在菜单栏里只能是单色）。
-        if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")) {
-            let _ = tray.set_icon(Some(icon));
-            let _ = tray.set_icon_templated(None);
-        }
-    } else if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
-        let _ = tray.set_icon_templated(Some(icon));
-    }
 }
 
 #[cfg(test)]
