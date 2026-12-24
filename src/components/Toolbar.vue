@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { messages_for, type Lang } from "../i18n";
 import type { StateFilter } from "../stores/services";
 
@@ -17,7 +18,7 @@ const emit = defineEmits<{
   groupMenu: [];
   search: [value: string];
 }>();
-const msg = $computed(() => messages_for(props.lang));
+const msg = computed(() => messages_for(props.lang));
 </script>
 
 <template>

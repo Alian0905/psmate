@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Service } from "../lib/daemon";
 import ServiceRow from "./ServiceRow.vue";
 import { project_label } from "../lib/labels";
@@ -21,7 +22,7 @@ const emit = defineEmits<{
   rename: [id: string];
   copyPort: [id: string];
 }>();
-const msg = $computed(() => messages_for(props.lang));
+const msg = computed(() => messages_for(props.lang));
 </script>
 
 <template>

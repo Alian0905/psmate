@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed } , computed } from "vue";
 import type { LogLine } from "../lib/daemon";
 import { messages_for, type Lang } from "../i18n";
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{
   setQuery: [value: string];
   copyLogs: [];
 }>();
-const msg = $computed(() => messages_for(props.lang));
+const msg = computed(() => messages_for(props.lang));
 const filtered = computed(() => {
   let result = props.lines;
   if (props.level !== "all") result = result.filter((l) => l.level === props.level);

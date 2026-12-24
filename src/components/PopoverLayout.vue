@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Service } from "../lib/daemon";
 import { messages_for, type Lang } from "../i18n";
 
@@ -12,9 +13,9 @@ const emit = defineEmits<{
   stop: [id: string];
   cleanup: [];
 }>();
-const msg = $computed(() => messages_for(props.lang));
-const orphans = $computed(() => props.running.filter((s) => s.warnings.some((w) => "orphan" in w)));
-const orphanMem = $computed(() => orphans.reduce((sum, s) => sum + s.mem_bytes, 0));
+const msg = computed(() => messages_for(props.lang));
+const orphans = computed(() => props.running.filter((s) => s.warnings.some((w) => "orphan" in w)));
+const orphanMem = computed(() => orphans.reduce((sum, s) => sum + s.mem_bytes, 0));
 const fmt = (b: number) => b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.round(b / 1048576) + " MB";
 </script>
 
