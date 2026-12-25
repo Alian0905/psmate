@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-25T08:52:02.661513+00:00",
+  "source": "本轮用户本人明确授权：交接、规则精简和文档整理，直接执行不再确认",
+  "supersedes": "旧记录中禁止commit/push/集成合并、要求main起步、源码副本候选和重复台账的规则；旧记录原件不改",
+  "permissions": {
+    "all_agents_yolo": true,
+    "commit_push_feat": true,
+    "merge_after_acceptance_to": "feat/qa-integration",
+    "cleanup_own_project_temporary_and_merged_branch_worktree": true
+  },
+  "prohibited": [
+    "合并或推送main",
+    "强推",
+    "发布部署",
+    "真实服务或生产数据",
+    "删除项目外文件",
+    "丢弃用户未提交修改",
+    "删除QA证据（本轮第五节指定项除外）"
+  ],
+  "new_batch_requires_user_approval": true,
+  "this_turn": "不派单、不改写业务或测试；固定B00两文件两个提交，最后执行授权归档及定向清理",
+  "rules": "docs/qa/controller.md"
+}

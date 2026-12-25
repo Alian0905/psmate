@@ -35,11 +35,13 @@ PSMate 是 macOS 菜单栏小工具：自动发现 AI、IDE、终端启动的本
 | `cargo fmt --check` | 检查格式 |
 | `bash scripts/check-repo.sh` | 核对仓库文件和内容规则 |
 
+QA接任先读 [长期规则](docs/qa/controller.md) 和 [当前状态](docs/qa/status.md)；编排冲突以长期规则为准。
+
 ## 分支与提交
 
-- 从 `main` 新开分支，名字用 `feat/…`。
+- QA修复从 `feat/qa-integration` 新开 `feat/…` 分支；其他任务按用户指定。
 - 提交信息用 Conventional Commits 类型加中文描述，模块取 core、proto、daemon、cli、docs、ci，例如 `feat(core): 进程表、项目根目录和服务键`。
-- 停下来的提交点等确认，不自行合并、不推送。
+- QA授权、提交推送与验收合并按 [主控规则](docs/qa/controller.md)；新批次仍需用户批准。
 
 ## 架构边界
 
