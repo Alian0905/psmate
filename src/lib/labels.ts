@@ -4,9 +4,10 @@ import type { Service } from "./daemon";
 
 export function project_label(s: Service, all: Service[]): string {
   if (!s.project) return "";
+  // 别的项目有同名服务时都带项目名；跨项目同名冲突优先于前缀省略（I0017）。
+  const clash = all.some((o) => o.name === s.name && o.project !== s.project);
+  if (clash) return s.project;
   // 名字以项目名开头的不重复显示。
   if (s.name.toLowerCase().startsWith(s.project.toLowerCase())) return "";
-  // 别的项目有同名服务时都带项目名。
-  const clash = all.some((o) => o.name === s.name && o.project !== s.project);
   return clash || s.name !== s.project ? s.project : "";
 }
