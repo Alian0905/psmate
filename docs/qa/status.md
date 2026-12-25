@@ -1,15 +1,24 @@
 # PSMate QA 当前状态
-更新：2026-12-25；交接整理中，正式规则见[controller](controller.md)。
-- 分支：feat/qa-integration；B00两笔代码提交正在固定，完成后登记SHA。
-- B00仅单元闭环通过：RED 7/1/0，GREEN 8/0/0；I0017已验证。
-- 报告：[B00验收](协同验收运行/R0001/orca/reports/01-B00验收报告-20261225.md)。
-- Orca run_id：run_709c7881e2aa；只读task-list确认7项均completed，未结束任务0。
-- ZCode：worker-start首次new-child/main/setup skip后follow-up；terminal，GLM-5.3-Flash。
-- Antigravity：worker-start现有worktree后follow-up；structured，Gemini Helium (High)。
-- Codex：Orca原生会话，GPT-6.1-Sol（高）；各agent模型/effort/账号沿用，均YOLO。
-- 50例执行0、未执行50；未做构建、页面、原生、控制、包和性能。
-- B01/B02暂停、未获新批次授权；建议先B01再串行B02。
-- 新批次从feat/qa-integration新建干净feat工作区，以commit为候选。
-- 待办：保留主工作区gates.md/native-smoke.md两处旧删除；docs.zip为用户未跟踪文件，不动。
-- 待办：旧原始日志/报告保留本机；候选副本待代码提交与哈希核对后按授权清理。
-- 下一步：接任者读controller/status，只在用户批准B01具体范围后派单。
+更新：2026-12-25；先读[controller](controller.md)，长期台账为本文、[issues](issues.json)、每批一页报告。
+- 集成分支：feat/qa-integration；后续分支/worktree均从此新建。
+- B00：单元闭环已通过，I0017已验证；[一页报告](B00.md)。
+- 原证据：RED 7/1/0 → GREEN 8/0/0；本次交接不重跑测试。
+- 测试commit：088e65c97f2112f49ecf0d2dc08c18f944e53087
+- 修复commit：0637ac2d393702d1bdb8a54f7881c2de5495fef0
+- B00合入点：5093dcad0696d6a4e2dfa96a550788d51626b966；当前文档HEAD用git rev-parse HEAD读取。
+- 两代码文件SHA与历史验收一致；测试提交保留旧实现，两个commit可复现RED→GREEN。
+- Orca run_id：run_709c7881e2aa；只读task-list确认7项completed，未结束任务0；本轮未派单。
+- 旧Run属前主控会话；新会话不冒认持有权，后续按当前CLI显式恢复绑定或创建后续Run。
+- ZCode启动：worker-start new-child/setup skip，后续send follow-up；实际terminal。
+- ZCode模型：zcode-codeplan-api-key/GLM-5.3-Flash；现有effort/账号沿用。
+- Antigravity启动：worker-start已有worktree，后续send follow-up；实际structured。
+- Antigravity模型：Gemini Helium (High)；独立effort/账号未证明，保持现状。
+- Codex主控：Orca原生chat，GPT-6.1-Sol（高）；所有agent/worker保持YOLO。
+- 旧50例：执行0、未执行50；未测构建、类型、页面、原生、进程控制、打包、性能。
+- B01/B02继续暂停；建议先B01后串行B02，须用户批准新批次。
+- 待办：主工作区两处旧QA删除不提交；docs.zip是用户未跟踪文件，不动。
+- 待办：主工作区有本地原始证据，非干净测试区；新测试在独立干净worktree执行。
+- 待办：原始日志/截图不提交；已保留测试原始报告，换电脑需用户安排本地证据迁移。
+- 待办：旧B00 worktree位于项目外，未删除；禁止删除项目外文件，保留给用户处理。
+- 候选副本及指定UI/worker-read记录已按授权清理；原始测试报告与其余R0001历史保留。
+- 接任不读历史07/09或旧提示词；03/04/05为短版；下一步仅在B01具体范围获批后派单。

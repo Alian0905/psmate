@@ -1,0 +1,260 @@
+{
+  "format_version": 1,
+  "run_id": "R0001",
+  "phase": 1,
+  "status": "AWAITING_APPROVAL",
+  "recorded_at": "2026-12-24T12:41:35.469164+00:00",
+  "spec_version": "design-0.2",
+  "spec_sha256": "44a3ade51a1a551a53fe7d5d00a9cfbaa990e14a388a3dd1323f34d0b6704a78",
+  "authority_set_sha256": "06845251d4aa47985fb53d539f84f6c33ccd4ab2cad6a219e2eedc0a34a19773",
+  "authority_files": [
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/07-启动交接与当前状态.md",
+      "sha256": "1df0ecf7aa70cfe0c94155d7836cab70217fd943f68c572884e3d6af002744e2"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/01-设计方案.md",
+      "sha256": "44a3ade51a1a551a53fe7d5d00a9cfbaa990e14a388a3dd1323f34d0b6704a78"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/02-QA测试计划.md",
+      "sha256": "a1d44bbf84ed2f00bbe8c8ee90a9a763bc2d87554294637a8c513de1ee387284"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/06-交接流程与模板.md",
+      "sha256": "e76f7139cc6be3f386245e769d38eeced922f6a385a0bc3c78bd62654d18f8f0"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/08-验收用例矩阵.csv",
+      "sha256": "208a650870c618994bf025f04c70c73193bca927687f140730dea02d929739d3"
+    }
+  ],
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "source_branch": "feat/docs-design-qa-20261224",
+  "main_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "inherited_changes": [
+    {
+      "path": "docs/PSMate开发计划-2026-12-22/01-设计定稿.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "766b7e40aa58634baee4344ace9dffa880f3dccf1f726862032cecd522cb38a8",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate开发计划-2026-12-22/02-开发计划-后端与命令行.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "463650017812ac92b57dd1b7ff60e3efea10d69bfa7d8ffa63a41bbb6d46bea7",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate开发计划-2026-12-22/03-开发计划-桌面界面与发布.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "46471ca59039690d74f96481bcc9d4f40a4b7e07ee9b774b53342283ee4c9b9c",
+      "note": ""
+    },
+    {
+      "path": "docs/adr/0002-采集方式与启动者规则.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "0f23977de2cec0f627e2aef4558575c84ddde3fa444b1e71248958a8e9580307",
+      "note": ""
+    },
+    {
+      "path": "docs/adr/0003-桌面壳的做法.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "a2e046f0defd4b5fafe87ed39f4665b92a6ea420ddb5953a78a31e1f9c67f2bd",
+      "note": ""
+    },
+    {
+      "path": "docs/ai-rule-snippet.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "c4f0ee04ee668b8aa2ace59e1882015578da794950a63d29a36db08360c0857d",
+      "note": ""
+    },
+    {
+      "path": "docs/architecture.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "282939cd273d2bb43a44846d815e0a1d096a2a7b3d0fd2b3d9b5fcc162a4d872",
+      "note": ""
+    },
+    {
+      "path": "docs/perf/README.md",
+      "git_status": " M",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "99b7982a3034fb2b9ebf7956c3b962127d5d17a57a500aa7fe5b14b53e4f6959",
+      "note": ""
+    },
+    {
+      "path": "docs/qa/gates.md",
+      "git_status": " D",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": null,
+      "note": "已有删除，保留且不导出到实施补丁"
+    },
+    {
+      "path": "docs/qa/native-smoke.md",
+      "git_status": " D",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": null,
+      "note": "已有删除，保留且不导出到实施补丁"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/01-设计方案.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "44a3ade51a1a551a53fe7d5d00a9cfbaa990e14a388a3dd1323f34d0b6704a78",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/02-QA测试计划.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "a1d44bbf84ed2f00bbe8c8ee90a9a763bc2d87554294637a8c513de1ee387284",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/03-Codex执行提示词.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": null,
+      "note": "仅登记文件名，不读取其他角色提示词正文"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/04-Antigravity执行提示词.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": null,
+      "note": "仅登记文件名，不读取其他角色提示词正文"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/05-ZCode执行提示词.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": null,
+      "note": "仅登记文件名，不读取其他角色提示词正文"
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/06-交接流程与模板.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "e76f7139cc6be3f386245e769d38eeced922f6a385a0bc3c78bd62654d18f8f0",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/07-启动交接与当前状态.md",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "1df0ecf7aa70cfe0c94155d7836cab70217fd943f68c572884e3d6af002744e2",
+      "note": ""
+    },
+    {
+      "path": "docs/PSMate设计与QA调整-2026-12-24/08-验收用例矩阵.csv",
+      "git_status": "??",
+      "owner": "接手前已有，非本轮改动",
+      "sha256": "208a650870c618994bf025f04c70c73193bca927687f140730dea02d929739d3",
+      "note": ""
+    }
+  ],
+  "candidate_id": null,
+  "candidate_manifest": null,
+  "source_inventory": "evidence/codex/phase1/baseline/source-files.json",
+  "source_fingerprint_sha256": "618c36a08efa2454cc3371ccd9c2e419f699e4e48fd239ca91d8af8dd6233f2a",
+  "source_fingerprint_definition": "非 docs 的 git tracked 文件，路径和sha256组成的排序JSON；未提交源码为0；非候选",
+  "lockfiles": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "afff9cb781f4267bfb72e3696491dfa93a5c2f543f52a58fc7e8cda69421ac67"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "b1a1250d319e7878e411b9af18fc59f9fd1a94cdd057501d9ff15c044806f146"
+    },
+    {
+      "path": "spikes/collect/Cargo.lock",
+      "sha256": "585bbededed7dfc335da66f4fa0a1cad70f841e2ac6fe24df60457f7de431e47"
+    }
+  ],
+  "qa_fixture_files": [
+    {
+      "path": "vitest.config.ts",
+      "sha256": "d9c9fc11cd6a5995a3298c848144f582a8303f3083702058c66d24c3fcddbf4c"
+    },
+    {
+      "path": "tests/e2e/main.spec.ts",
+      "sha256": "a06e62d28ff1e3c2e740f8bad41d018c28df7a476f1a407f48dbc78894734107"
+    },
+    {
+      "path": "src/__fixtures__/snapshot.json",
+      "sha256": "047edac4f4de956fb19ebbc6d28ceee2c3186d103ebd68e34b5ff7b352f37855"
+    },
+    {
+      "path": "crates/psmate-daemon/tests/common/mod.rs",
+      "sha256": "cb8bc27b0b61e8e0bd9311366f3b9d388e1d31f430e61510b7945614986d5be4"
+    }
+  ],
+  "environment": {
+    "os": "macOS 14.5 (23F79)",
+    "arch": "arm64",
+    "rustc": "1.100.1",
+    "cargo": "1.100.1",
+    "node": "22.17.0",
+    "pnpm": "10.13.1",
+    "sdk": "14.5",
+    "developer_directory_kind": "CommandLineTools",
+    "xcodebuild_version_exit_code": 1,
+    "agy": "1.6.1",
+    "zcode_in_path": false,
+    "codex_in_path": false,
+    "zcode_app_present": true,
+    "console_non_root": true,
+    "browser_permissions": "未验证",
+    "native_permissions": "未验证",
+    "dispatch_login_and_receipt": "未验证；未执行外部探针",
+    "port_5173": "已占用",
+    "page_url": null,
+    "page_mode": null,
+    "cache_missing_all_targets": 194
+  },
+  "permissions": {
+    "code_changes": false,
+    "external_dispatch": false,
+    "native_control": false,
+    "approval_ref": null,
+    "dependency_install": false,
+    "tool_install": false,
+    "real_service_control": false,
+    "machine_reboot": false,
+    "commit": false,
+    "push": false,
+    "merge": false,
+    "release": false,
+    "qa_documents": true,
+    "read_only_inventory": true
+  },
+  "authorization_note": "用户本轮明确授权阶段1只读核对及QA记录；等待具体代码批次授权",
+  "host_exclusive_owner": null,
+  "current_batch": null,
+  "future_worktree": {
+    "base": "main@4e2695ff219a9cde85515b34bb3ac334ab963d84",
+    "branch_suggestion": "feat/qa-safety-identity-r0001",
+    "create_authorized": false,
+    "document_baseline": "显式传递权威五文件快照及已确认文档补丁，核对哈希；不恢复两处已有删除，不将其带入代码补丁",
+    "other_role_prompts": "本轮只登记名称，未阅读正文，不作为产品权威基线"
+  },
+  "product_test_counts": {
+    "planned": 50,
+    "executed": 0,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "out_of_scope": 0,
+    "unexecuted": 50
+  },
+  "candidate_policy": "阶段1没有冻结候选；既有target/dist不代表本轮构建。正式测试需不可变候选完整清单和产物身份。"
+}

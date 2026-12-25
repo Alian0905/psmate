@@ -1,0 +1,41 @@
+{
+  "task_id": "B00-PROBE-ZCODE",
+  "run_id": "R0001",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_f6f2fc70643a",
+  "orca_dispatch_id": "ctx_e160f44ae3a8",
+  "role": "zcode",
+  "kind": "read_only_probe",
+  "state": "REJECTED",
+  "execution_authorized": true,
+  "approval_ref": "../approval.json",
+  "candidate_id": null,
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "scope": [
+    "只读核对真实角色、当前模型设置行或unknown、权限和工作目录",
+    "核对共享设计覆盖层哈希、main基线与labels两文件哈希",
+    "只写自身回执/证据，并从真实派发上下文发送一次worker_done；不写代码不跑测试"
+  ],
+  "allowed_write_paths": [
+    "inbox/zcode/B00-PROBE-ZCODE/result.json",
+    "evidence/zcode/B00-PROBE-ZCODE/"
+  ],
+  "forbidden_actions": [
+    "product_test_or_build",
+    "edit_product_test_config_script",
+    "dependency_install",
+    "settings_model_account_change",
+    "real_service_control",
+    "commit_push_merge_release_checkpoint",
+    "cleanup_worktree"
+  ],
+  "receipt_path": "inbox/zcode/B00-PROBE-ZCODE/result.json",
+  "evidence_dir": "evidence/zcode/B00-PROBE-ZCODE",
+  "attempt": 1,
+  "placement": "local",
+  "shared_run_root": "本地spec中显式解析；仓库卡保留相对根R0001/orca",
+  "spec_file_policy": "实际路径与完整spec保存在本机临时资料目录，不写用户绝对项目路径到版本化文档",
+  "dispatch_outcome": "succeeded",
+  "worker_claimed_status": "PASS",
+  "review_ref": "../evidence/codex/adoption/zcode-probe-review.json"
+}

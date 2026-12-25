@@ -1,0 +1,47 @@
+{
+  "task_id": "B00-GREEN",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_202040e86273",
+  "orca_dispatch_id": "ctx_6ea02c5f71b5",
+  "run_id": "R0001",
+  "role": "antigravity",
+  "kind": "unit_test_green",
+  "state": "ACCEPTED",
+  "execution_authorized": true,
+  "approval_refs": [
+    "../approval.json",
+    "../permission-amendment-20261225-01.json"
+  ],
+  "candidate_id": "C0002-GREEN",
+  "candidate_manifest": "../candidates/C0002-GREEN/manifest.json",
+  "candidate_manifest_sha256": "82623d9914804c702a8562e64635f01753768f0d131c8671ae55e47b46d452fa",
+  "red_candidate_id": "C0001-RED",
+  "test_sha256": "3bd1b2ecfef137e2e47485482467e353ed0ec5a85e4ec2fa9676bb0bd71c1d6e",
+  "implementation_sha256": "dfdce1fec8e250f77ec9ac9f316cbb3acad95921291fdf8ac6040947e3c33d3a",
+  "dependency_fingerprint_sha256": "4baa797388973274c0922a907dc598ef08a1d5ab47fae96b5ecd8c791eeed41e",
+  "issue_ids": [
+    "I0017"
+  ],
+  "case_ids": [
+    "B00-L01",
+    "B00-L02",
+    "B00-L03",
+    "B00-L04",
+    "B00-L05"
+  ],
+  "expected_unit_tests": 8,
+  "allowed_write_paths": [
+    "inbox/antigravity/B00-GREEN/result.json",
+    "evidence/antigravity/B00-GREEN/"
+  ],
+  "receipt_path": "inbox/antigravity/B00-GREEN/result.json",
+  "evidence_dir": "evidence/antigravity/B00-GREEN",
+  "attempt": 1,
+  "url": null,
+  "test_mode": "unit-no-service",
+  "permission_mode": "YOLO",
+  "spec_sha256": "cf7e62f39b46cf9ca33087ec81fd048c41b8c761a83392e7094fc276854742fd",
+  "follow_up_of": "ctx_24f3af335732",
+  "product_result": "PASS",
+  "review_ref": "../evidence/codex/adoption/b00-green-review.json"
+}

@@ -1,0 +1,59 @@
+{
+  "recorded_at": "2026-12-25T08:00:23.998713+00:00",
+  "batch": "B00",
+  "scope": "本次交付文件身份；不是新增产品测试",
+  "reports_checked": [
+    "docs/qa/协同验收运行/R0001/orca/reports/01-B00验收报告-20261225.md",
+    "docs/qa/协同验收运行/R0001/orca/reports/02-B01与B02后续建议-20261225.md"
+  ],
+  "broken_links": [],
+  "json_documents_parsed": 13,
+  "original_50_unexecuted": 50,
+  "b01_b02_authorized": false,
+  "files": [
+    {
+      "path": "acceptance.json",
+      "sha256": "2c6e81112c40828f9ee38bc76009447faaad375b82fe85fa5d780351049d803e"
+    },
+    {
+      "path": "reports/01-B00验收报告-20261225.md",
+      "sha256": "e363cf7d95f7f6645989525385bc01f83c351760cb8ed43928e7f4e6945b5370"
+    },
+    {
+      "path": "reports/02-B01与B02后续建议-20261225.md",
+      "sha256": "adc736cef41bffde1ac4f0aaab1ec8d2b6acfd3cc6ed577787fc1bb41eeea33f"
+    },
+    {
+      "path": "evidence/codex/adoption/b00-final-boundary-check.json",
+      "sha256": "f9f1b5d4c4231836af9b532eb30674b04af952a281f7045ac7829521b34d0d53"
+    },
+    {
+      "path": "evidence/codex/adoption/b00-green-review.json",
+      "sha256": "ff82ae47775aaac2af4c9fc4bf31a71095024f272e067567ac8baa1d57727a45"
+    },
+    {
+      "path": "candidates/C0001-RED/manifest.json",
+      "sha256": "d958f50d50dd17ee693cd654f592a62d4e543cca9a0dc4d6314aa74d0a2b84e4"
+    },
+    {
+      "path": "candidates/C0002-GREEN/manifest.json",
+      "sha256": "82623d9914804c702a8562e64635f01753768f0d131c8671ae55e47b46d452fa"
+    },
+    {
+      "path": "evidence/antigravity/B00-RED/vitest-results.json",
+      "sha256": "14ebb38804db8b758adba34d30bc5e8333b205bac856c41b11d254d22c9bb0d0"
+    },
+    {
+      "path": "evidence/antigravity/B00-GREEN/vitest-results.json",
+      "sha256": "e1f275e777364820934885691b4c2000586e3ae66e6b61afe7afbe8b2c569d43"
+    },
+    {
+      "path": "inbox/zcode/B00-TESTS/result.json",
+      "sha256": "31757485ee8b5cfa04d06cb19e9d8b24715a078abdb7a607708fe648e798db7d"
+    },
+    {
+      "path": "inbox/zcode/B00-FIX/result.json",
+      "sha256": "61b0115535aaf50f6d8f4f5d5a058f29c999ff9c178c2bbc674483e316e57ba2"
+    }
+  ]
+}

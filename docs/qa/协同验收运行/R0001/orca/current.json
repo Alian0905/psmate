@@ -1,0 +1,140 @@
+{
+  "format_version": 1,
+  "business_run_id": "R0001",
+  "qa_revision": "orca-0.3",
+  "parent_manifest": "../manifest.json",
+  "orca_run_id": "run_709c7881e2aa",
+  "phase": 2,
+  "completed_phases": [
+    1
+  ],
+  "status": "B00_ACCEPTED_AWAITING_NEXT_BATCH_AUTHORIZATION",
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "source_fingerprint_sha256": "618c36a08efa2454cc3371ccd9c2e419f699e4e48fd239ca91d8af8dd6233f2a",
+  "candidate_id": "C0002-GREEN",
+  "candidate_manifest": "candidates/C0002-GREEN/manifest.json",
+  "approval_ref": "approval.json",
+  "permissions": {
+    "b00_code_changes": true,
+    "orca_dispatch": true,
+    "native_control": false,
+    "b01": false,
+    "b02": false,
+    "dependency_install": false,
+    "tool_install": false,
+    "real_service_control": false,
+    "commit": false,
+    "push": false,
+    "merge": false,
+    "release": false,
+    "agent_worker_permission_mode": "YOLO",
+    "maximum_agent_permissions": true,
+    "permission_approval_ref": "permission-amendment-20261225-01.json"
+  },
+  "current_batch": null,
+  "host_exclusive_owner": null,
+  "worktree": {
+    "selector": "identity:wt2:local:8788254e-9db4-40db-b353-ab7d619a8f8f",
+    "branch": "feat/qa-orca-b00",
+    "head": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+    "expected_base": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+    "feat_branch": true,
+    "matches_base": true,
+    "setup_requested": "skip",
+    "branch_correction_ref": "evidence/codex/adoption/branch-correction.json",
+    "design_overlay_ref": "evidence/codex/adoption/worktree-design-overlay.json"
+  },
+  "product_test_counts": {
+    "planned": 50,
+    "executed": 0,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "out_of_scope": 0,
+    "unexecuted": 50
+  },
+  "design_documents": [
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/01-设计方案.md",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/01-设计方案.md",
+      "sha256": "44a3ade51a1a551a53fe7d5d00a9cfbaa990e14a388a3dd1323f34d0b6704a78",
+      "copy_sha256": "44a3ade51a1a551a53fe7d5d00a9cfbaa990e14a388a3dd1323f34d0b6704a78"
+    },
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/02-QA测试计划.md",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/02-QA测试计划.md",
+      "sha256": "16417c8cd99ca2451bc9f6fcf3f29bb01f7f2c8f9ef3a22ba95235f7fc5be0be",
+      "copy_sha256": "16417c8cd99ca2451bc9f6fcf3f29bb01f7f2c8f9ef3a22ba95235f7fc5be0be"
+    },
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/06-交接流程与模板.md",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/06-交接流程与模板.md",
+      "sha256": "c94a3cc2867bc9f73db1fe3f80a704da0ddff0424652fd7654164f92ffcc1c8f",
+      "copy_sha256": "c94a3cc2867bc9f73db1fe3f80a704da0ddff0424652fd7654164f92ffcc1c8f"
+    },
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/07-启动交接与当前状态.md",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/07-启动交接与当前状态.md",
+      "sha256": "50f87b6eb562af155653f2dee0f40b5377fcef5690578ef17439ae40043b3dff",
+      "copy_sha256": "50f87b6eb562af155653f2dee0f40b5377fcef5690578ef17439ae40043b3dff"
+    },
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/08-验收用例矩阵.csv",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/08-验收用例矩阵.csv",
+      "sha256": "c93024583496d380fbb4beb78408caeedfbd70e04e03e5d2c2af0ba7fe7f1a06",
+      "copy_sha256": "c93024583496d380fbb4beb78408caeedfbd70e04e03e5d2c2af0ba7fe7f1a06"
+    },
+    {
+      "source": "docs/PSMate设计与QA调整-2026-12-24/09-Orca接入与最小闭环验证.md",
+      "snapshot": "docs/qa/协同验收运行/R0001/orca/context/design/09-Orca接入与最小闭环验证.md",
+      "sha256": "2b0d17f79c334e45cadd23f1597eecbadfdafc5cbaca8dee9691f92e3411cea4",
+      "copy_sha256": "2b0d17f79c334e45cadd23f1597eecbadfdafc5cbaca8dee9691f92e3411cea4"
+    }
+  ],
+  "blockers": [],
+  "gates": {
+    "O-01": "PASS",
+    "O-02": "PASS_RUN_WORKTREE_CONTEXT",
+    "O-03": "PASS_BOTH_WORKERS",
+    "O-04": "PASS_BOTH_WORKERS_AND_SEQUENTIAL_REPORTS",
+    "O-05": "PASS_B00_RED_GREEN_UNIT_ONLY",
+    "O-06": "NOT_RUN",
+    "O-07": "NOT_RUN"
+  },
+  "permission_note": "最新用户明确要求所有agent和worker保持最大权限YOLO；撤销要求用户切受限模式，不改变任务范围",
+  "pending_task": null,
+  "permission_policy_ref": "permission-amendment-20261225-01.json",
+  "execution_environment_ref": "execution-environment-r2.json",
+  "red_review_ref": "evidence/codex/adoption/b00-red-review.json",
+  "b00_results": {
+    "stage": "ACCEPTED",
+    "candidate_id": "C0002-GREEN",
+    "units": {
+      "executed": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cases": {
+      "executed": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "product_result": "PASS_UNIT_ONLY",
+    "red_evidence_preserved": true
+  },
+  "last_completed_batch": "B00",
+  "completed_batches": [
+    "B00"
+  ],
+  "batch_closed": true,
+  "acceptance_ref": "acceptance.json",
+  "final_report": "reports/01-B00验收报告-20261225.md",
+  "next_proposal": "reports/02-B01与B02后续建议-20261225.md",
+  "next_authorization_required": [
+    "B01",
+    "B02"
+  ]
+}

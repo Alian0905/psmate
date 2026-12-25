@@ -1,0 +1,35 @@
+{
+  "recorded_at": "2026-12-25T07:27:54.636822+00:00",
+  "user_message": "这点修改一下，所有agent 和worker都保持最大权限YOLO",
+  "scope": "所有参与本轮的agent和worker及后续派发统一最大权限YOLO",
+  "supersedes": [
+    "旧接管文档关于受限权限及不得擅自开启YOLO的安排",
+    "current.json此前要求用户切换受限模式的人工事项",
+    "O-B00-02因Yolo界面而阻塞后续的判断"
+  ],
+  "required_permission": "YOLO/full-access/max",
+  "agent_models_accounts_unchanged": true,
+  "business_scope_unchanged": {
+    "batch": "B00",
+    "allowed_product_paths": [
+      "src/lib/labels.ts",
+      "src/__tests__/labels.spec.ts"
+    ],
+    "b01": false,
+    "b02": false,
+    "dependency_install": false,
+    "config_lock_ci_changes": false,
+    "real_service_control": false,
+    "commit_push_merge_release_checkpoint": false
+  },
+  "evidence": {
+    "codex_live": "Orca权限控件显示完全访问",
+    "codex_start_preview": "codex --dangerously-bypass-approvals-and-sandbox",
+    "antigravity_start_preview": "agy --dangerously-skip-permissions",
+    "zcode_start_preview": "zcode --mode yolo",
+    "zcode_live": "worker-read terminal显示Yolo",
+    "other_agents": "未启动；按全局最大权限及自身对应配置保持，不安装或切模型",
+    "ui_setting_mutations": "无：本轮指定三agent已有最大权限启动参数；未切权限开关或代答菜单"
+  },
+  "next": "移除权限人工阻塞，复用原ZCode worker补正探针交付；Antigravity实际权限在其探针核对"
+}

@@ -1,0 +1,52 @@
+{
+  "task_id": "B00-RED",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_646c74422d30",
+  "orca_dispatch_id": "ctx_24f3af335732",
+  "run_id": "R0001",
+  "role": "antigravity",
+  "kind": "unit_test_red",
+  "state": "ACCEPTED",
+  "execution_authorized": true,
+  "approval_refs": [
+    "../approval.json",
+    "../permission-amendment-20261225-01.json"
+  ],
+  "candidate_id": "C0001-RED",
+  "candidate_manifest": "../candidates/C0001-RED/manifest.json",
+  "candidate_manifest_sha256": "d958f50d50dd17ee693cd654f592a62d4e543cca9a0dc4d6314aa74d0a2b84e4",
+  "test_sha256": "3bd1b2ecfef137e2e47485482467e353ed0ec5a85e4ec2fa9676bb0bd71c1d6e",
+  "implementation_sha256": "f96448836965a8f64f9fa21b2bcb2e0a92455d848a5b9e5ce2381043bc5e9f73",
+  "dependency_fingerprint_sha256": "3ac6a34c7e6afb79eebf10a8202c9ca3045c7171176ce654313ff33fe29d9643",
+  "case_ids": [
+    "B00-L01",
+    "B00-L02",
+    "B00-L03",
+    "B00-L04",
+    "B00-L05"
+  ],
+  "expected_unit_test_count": 8,
+  "allowed_write_paths": [
+    "inbox/antigravity/B00-RED/result.json",
+    "evidence/antigravity/B00-RED/"
+  ],
+  "forbidden_actions": [
+    "modify_source_test_config_lock",
+    "dependency_install_upgrade",
+    "Vite_PSMate_daemon_service_start",
+    "process_control",
+    "unrelated_tests",
+    "commit_push_merge_release_checkpoint",
+    "polling_or_automatic_fix"
+  ],
+  "receipt_path": "inbox/antigravity/B00-RED/result.json",
+  "evidence_dir": "evidence/antigravity/B00-RED",
+  "attempt": 1,
+  "url": null,
+  "test_mode": "unit-no-service",
+  "permission_mode": "YOLO",
+  "spec_sha256": "6143500115102727c4fca77b0256c30bc51a7e03673a9f91939957c14494712f",
+  "follow_up_of": "ctx_4d2fe4ad7e96",
+  "product_result": "FAIL",
+  "review_ref": "../evidence/codex/adoption/b00-red-review.json"
+}

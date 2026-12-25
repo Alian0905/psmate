@@ -1,0 +1,57 @@
+{
+  "task_id": "B00-FIX",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_6aaf77ba2c18",
+  "orca_dispatch_id": "ctx_3e2defbfd79f",
+  "run_id": "R0001",
+  "role": "zcode",
+  "kind": "minimal_product_fix_only",
+  "state": "ACCEPTED",
+  "execution_authorized": true,
+  "approval_refs": [
+    "../approval.json",
+    "../permission-amendment-20261225-01.json"
+  ],
+  "candidate_id": "C0001-RED",
+  "red_candidate_manifest": "../candidates/C0001-RED/manifest.json",
+  "red_review_ref": "../evidence/codex/adoption/b00-red-review.json",
+  "issue_ids": [
+    "I0017"
+  ],
+  "allowed_product_write_paths": [
+    "src/lib/labels.ts"
+  ],
+  "locked_test_file": {
+    "path": "src/__tests__/labels.spec.ts",
+    "sha256": "3bd1b2ecfef137e2e47485482467e353ed0ec5a85e4ec2fa9676bb0bd71c1d6e"
+  },
+  "allowed_receipt_paths": [
+    "inbox/zcode/B00-FIX/result.json",
+    "evidence/zcode/B00-FIX/"
+  ],
+  "implementation_before_sha256": "f96448836965a8f64f9fa21b2bcb2e0a92455d848a5b9e5ce2381043bc5e9f73",
+  "locks": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "afff9cb781f4267bfb72e3696491dfa93a5c2f543f52a58fc7e8cda69421ac67"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "b1a1250d319e7878e411b9af18fc59f9fd1a94cdd057501d9ff15c044806f146"
+    },
+    {
+      "path": "spikes/collect/Cargo.lock",
+      "sha256": "585bbededed7dfc335da66f4fa0a1cad70f841e2ac6fe24df60457f7de431e47"
+    }
+  ],
+  "test_execution_allowed": false,
+  "attempt": 1,
+  "receipt_path": "inbox/zcode/B00-FIX/result.json",
+  "evidence_dir": "evidence/zcode/B00-FIX",
+  "permission_mode": "YOLO",
+  "spec_sha256": "72757f5a12723975d933f7db8cd89eafaad930292555d3dc7fff737efe0412ed",
+  "follow_up_of": "ctx_a2fcecef061f",
+  "product_result": "NOT_RUN",
+  "fix_candidate_id": "C0002-GREEN",
+  "review_ref": "../evidence/codex/adoption/b00-fix-review.json"
+}

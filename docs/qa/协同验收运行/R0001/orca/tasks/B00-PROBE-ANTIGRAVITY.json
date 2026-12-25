@@ -1,0 +1,30 @@
+{
+  "task_id": "B00-PROBE-ANTIGRAVITY",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_85f7c7c778ef",
+  "orca_dispatch_id": "ctx_4d2fe4ad7e96",
+  "run_id": "R0001",
+  "role": "antigravity",
+  "kind": "read_only_probe",
+  "state": "ACCEPTED",
+  "execution_authorized": true,
+  "approval_refs": [
+    "../approval.json",
+    "../permission-amendment-20261225-01.json"
+  ],
+  "candidate_id": null,
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "worktree_branch": "feat/qa-orca-b00",
+  "permission_mode": "YOLO",
+  "allowed_write_paths": [
+    "inbox/antigravity/B00-PROBE-ANTIGRAVITY/result.json",
+    "evidence/antigravity/B00-PROBE-ANTIGRAVITY/"
+  ],
+  "product_tests_allowed": false,
+  "receipt_path": "inbox/antigravity/B00-PROBE-ANTIGRAVITY/result.json",
+  "evidence_dir": "evidence/antigravity/B00-PROBE-ANTIGRAVITY",
+  "attempt": 1,
+  "spec_sha256": "1dd03da100d0c1f98537fa4f1752d7f638e107801c0fbfbceb172bb2767ece3e",
+  "mode": "structured",
+  "review_ref": "../evidence/codex/adoption/antigravity-probe-review.json"
+}

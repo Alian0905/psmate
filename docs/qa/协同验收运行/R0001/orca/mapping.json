@@ -1,0 +1,118 @@
+{
+  "business_run_id": "R0001",
+  "orca_run_id": "run_709c7881e2aa",
+  "coordinator_session_id": "orca_session_id:10e6009a-d385-4f52-b81e-a846aaecaae9",
+  "placement": "local",
+  "approval_ref": "approval.json",
+  "tasks": [
+    {
+      "business_task_id": "B00-PROBE-ZCODE",
+      "orca_task_id": "task_f6f2fc70643a",
+      "orca_dispatch_id": "ctx_e160f44ae3a8",
+      "agent": "zcode",
+      "state": "REJECTED",
+      "spec_sha256": "06ccd2ec78042965954e8db7b611496fa2bcec9e4fed64b706a1a29d8d7ae097",
+      "mode": "terminal",
+      "dispatch_outcome": "succeeded",
+      "worker_claimed_status": "PASS",
+      "review_ref": "evidence/codex/adoption/zcode-probe-review.json"
+    },
+    {
+      "business_task_id": "B00-PROBE-ZCODE-AMEND",
+      "orca_task_id": "task_fd6dc4732f38",
+      "orca_dispatch_id": "ctx_35d048e48add",
+      "agent": "zcode",
+      "state": "ACCEPTED",
+      "follow_up_of": "ctx_e160f44ae3a8",
+      "permission_mode": "YOLO",
+      "dispatch_outcome": "succeeded",
+      "review_ref": "evidence/codex/adoption/zcode-probe-amend-review.json"
+    },
+    {
+      "business_task_id": "B00-PROBE-ANTIGRAVITY",
+      "orca_task_id": "task_85f7c7c778ef",
+      "orca_dispatch_id": "ctx_4d2fe4ad7e96",
+      "agent": "antigravity",
+      "state": "ACCEPTED",
+      "permission_mode": "YOLO",
+      "mode": "structured",
+      "dispatch_outcome": "succeeded",
+      "review_ref": "evidence/codex/adoption/antigravity-probe-review.json"
+    },
+    {
+      "business_task_id": "B00-TESTS",
+      "orca_task_id": "task_3236626d2847",
+      "orca_dispatch_id": "ctx_a2fcecef061f",
+      "agent": "zcode",
+      "state": "ACCEPTED",
+      "follow_up_of": "ctx_35d048e48add",
+      "permission_mode": "YOLO",
+      "dispatch_outcome": "succeeded",
+      "review_ref": "evidence/codex/adoption/b00-tests-review.json",
+      "candidate_id": "C0001-RED"
+    },
+    {
+      "business_task_id": "B00-RED",
+      "orca_task_id": "task_646c74422d30",
+      "orca_dispatch_id": "ctx_24f3af335732",
+      "agent": "antigravity",
+      "state": "ACCEPTED",
+      "follow_up_of": "ctx_4d2fe4ad7e96",
+      "candidate_id": "C0001-RED",
+      "permission_mode": "YOLO",
+      "product_result": "FAIL",
+      "dispatch_outcome": "succeeded",
+      "review_ref": "evidence/codex/adoption/b00-red-review.json"
+    },
+    {
+      "business_task_id": "B00-FIX",
+      "orca_task_id": "task_6aaf77ba2c18",
+      "orca_dispatch_id": "ctx_3e2defbfd79f",
+      "agent": "zcode",
+      "state": "ACCEPTED",
+      "follow_up_of": "ctx_a2fcecef061f",
+      "red_candidate_id": "C0001-RED",
+      "issue_ids": [
+        "I0017"
+      ],
+      "permission_mode": "YOLO",
+      "dispatch_outcome": "succeeded",
+      "fix_candidate_id": "C0002-GREEN",
+      "review_ref": "evidence/codex/adoption/b00-fix-review.json"
+    },
+    {
+      "business_task_id": "B00-GREEN",
+      "orca_task_id": "task_202040e86273",
+      "orca_dispatch_id": "ctx_6ea02c5f71b5",
+      "agent": "antigravity",
+      "state": "ACCEPTED",
+      "follow_up_of": "ctx_24f3af335732",
+      "candidate_id": "C0002-GREEN",
+      "permission_mode": "YOLO",
+      "dispatch_outcome": "succeeded",
+      "product_result": "PASS",
+      "review_ref": "evidence/codex/adoption/b00-green-review.json"
+    }
+  ],
+  "worktree": {
+    "selector": "identity:wt2:local:8788254e-9db4-40db-b353-ab7d619a8f8f",
+    "branch": "feat/qa-orca-b00",
+    "head": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+    "expected_base": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+    "feat_branch": true,
+    "matches_base": true,
+    "setup_requested": "skip",
+    "branch_correction_ref": "evidence/codex/adoption/branch-correction.json",
+    "design_overlay_ref": "evidence/codex/adoption/worktree-design-overlay.json"
+  },
+  "candidate_id": "C0002-GREEN",
+  "candidate_manifest": "candidates/C0002-GREEN/manifest.json",
+  "batch_acceptance": {
+    "business_id": "B00-ACCEPT",
+    "kind": "local_coordinator_review",
+    "orca_task_id": null,
+    "orca_dispatch_id": null,
+    "result": "PASS_UNIT_ONLY",
+    "acceptance_ref": "acceptance.json"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "recorded_at": "2026-12-25T07:36:04.642547+00:00",
+  "method": "复制既有node_modules原字节到独立临时目录；保留相对软链；忽略旧工具缓存；worktree忽略目录node_modules链接到副本",
+  "installed_or_upgraded": false,
+  "copied_entry_count": 3308,
+  "dependency_fingerprint_sha256": "3ac6a34c7e6afb79eebf10a8202c9ca3045c7171176ce654313ff33fe29d9643",
+  "fingerprint_definition": "相对路径排序的文件sha256及软链文本紧凑JSON，排除.vite/.vite-temp/.vitest缓存",
+  "external_links": [],
+  "packages": {
+    "vitest": {
+      "version": "5.1.2",
+      "package_json_sha256": "4ab798164ae44d6b02122c37d9b3b86a3ffb3dc8ab96dff7eb8df9db4d1162e5"
+    },
+    "vite": {
+      "version": "6.4.6",
+      "package_json_sha256": "23a60ad52695386a9c9a32aac48c6ac5d73fd8c71bb74929619bbc454749ace0"
+    },
+    "jsdom": {
+      "version": "31.3.0",
+      "package_json_sha256": "a97342f08455b72b5a1bb35cb1b6a7544c14b42f5a772ad032afef1ac8f961cb"
+    },
+    "vue": {
+      "version": "3.5.48",
+      "package_json_sha256": "b8edaef95121e44c0ffcc737bc322154ff1b990ae196caddf8f0d6d5de9d35a3"
+    },
+    "@vitejs/plugin-vue": {
+      "version": "5.2.4",
+      "package_json_sha256": "fe2bf32e4fa92a72b463584da6940b5766b23dfe283a66a80ed1680cefe442b2"
+    }
+  },
+  "node_policy": "固定现有nvm Node v22.17.0，不通过pnpm软链位置推断实际Node版本",
+  "test_command_policy": "Antigravity使用固定Node22执行冻结候选node_modules/vitest/vitest.mjs，仍为同一Vitest、项目vitest.config.ts及唯一labels.spec.ts；先核对--help，不写驱动或改配置",
+  "cache_policy": "依赖副本缓存与运行临时目录隔离于源码和用户原node_modules；RED/GREEN共用同一依赖内容，缓存不计入依赖指纹",
+  "dependency_runtime_local_locator": "完整临时路径由主控本机spec解析，版本化文件不写绝对用户项目路径",
+  "product_tests_executed": 0
+}

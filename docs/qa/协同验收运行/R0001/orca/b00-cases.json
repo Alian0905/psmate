@@ -1,0 +1,189 @@
+{
+  "business_run_id": "R0001",
+  "scope": "独立B00五例；不计入旧50例通过数",
+  "red_candidate": "C0001-RED",
+  "red_case_results": [
+    {
+      "case_id": "B00-L01",
+      "test_full_name": "project_label B00回归 B00-L01: 跨项目同名服务都显示各自项目名",
+      "expected": "两行 alpha-api 分别 project alpha/beta，期望数组 ['alpha', 'beta']",
+      "actual": "status=failed; AssertionError: expected [ '', 'beta' ] to deeply equal [ 'alpha', 'beta' ] (src/__tests__/labels.spec.ts:77:8)",
+      "result": "FAIL",
+      "duration_ms": 5.09441599999991,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-RED/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L02",
+      "test_full_name": "project_label B00回归 B00-L02: 无跨项目冲突且名字带项目前缀时精确为空串",
+      "expected": "精确为空串 ''",
+      "actual": "status=passed",
+      "result": "PASS",
+      "duration_ms": 0.14795900000001438,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-RED/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L03",
+      "test_full_name": "project_label B00回归 B00-L03: 服务没有project时精确为空串",
+      "expected": "精确为空串 ''",
+      "actual": "status=passed",
+      "result": "PASS",
+      "duration_ms": 0.17591600000002927,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-RED/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L04",
+      "test_full_name": "project_label B00回归 B00-L04: 名字无项目前缀且无冲突时精确显示beta",
+      "expected": "精确显示 'beta'",
+      "actual": "status=passed",
+      "result": "PASS",
+      "duration_ms": 0.1777079999999387,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-RED/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L05",
+      "test_full_name": "原四条 project_label 回归测试",
+      "expected": "原 4 条 labels 测试全部通过（hides_when_managed_service_has_no_project, shows_when_project_exists_and_no_prefix, shows_when_name_differs, shows_when_clash）",
+      "actual": "4/4 passed",
+      "result": "PASS",
+      "sub_tests": [
+        {
+          "full_name": "project_label hides_when_managed_service_has_no_project",
+          "status": "passed",
+          "duration_ms": 1.0867079999999305
+        },
+        {
+          "full_name": "project_label shows_when_project_exists_and_no_prefix",
+          "status": "passed",
+          "duration_ms": 0.1849170000000413
+        },
+        {
+          "full_name": "project_label shows_when_name_differs",
+          "status": "passed",
+          "duration_ms": 0.09833399999990888
+        },
+        {
+          "full_name": "project_label shows_when_clash",
+          "status": "passed",
+          "duration_ms": 0.6113339999999425
+        }
+      ],
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-RED/vitest-results.json"
+    }
+  ],
+  "red_summary": {
+    "total": 5,
+    "pass": 4,
+    "fail": 1,
+    "skip": 0,
+    "blocked": 0,
+    "failed_case_ids": [
+      "B00-L01"
+    ]
+  },
+  "unit_test_counts": {
+    "discovered": 8,
+    "executed": 8,
+    "passed": 7,
+    "failed": 1,
+    "skipped": 0,
+    "pending": 0,
+    "todo": 0,
+    "num_total_test_suites": 3,
+    "num_passed_test_suites": 1,
+    "num_failed_test_suites": 2,
+    "vitest_success_flag": false
+  },
+  "green_candidate": "C0002-GREEN",
+  "green_results": [
+    {
+      "case_id": "B00-L01",
+      "test_full_name": "project_label B00回归 B00-L01: 跨项目同名服务都显示各自项目名",
+      "expected": "两行 alpha-api 分别 project alpha/beta，期望数组 ['alpha', 'beta']",
+      "actual": "status=passed (failureMessages=[])",
+      "result": "PASS",
+      "duration_ms": 0.1722500000000764,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-GREEN/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L02",
+      "test_full_name": "project_label B00回归 B00-L02: 无跨项目冲突且名字带项目前缀时精确为空串",
+      "expected": "精确为空串 ''",
+      "actual": "status=passed (failureMessages=[])",
+      "result": "PASS",
+      "duration_ms": 0.1362500000000182,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-GREEN/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L03",
+      "test_full_name": "project_label B00回归 B00-L03: 服务没有project时精确为空串",
+      "expected": "精确为空串 ''",
+      "actual": "status=passed (failureMessages=[])",
+      "result": "PASS",
+      "duration_ms": 0.1272910000000138,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-GREEN/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L04",
+      "test_full_name": "project_label B00回归 B00-L04: 名字无项目前缀且无冲突时精确显示beta",
+      "expected": "精确显示 'beta'",
+      "actual": "status=passed (failureMessages=[])",
+      "result": "PASS",
+      "duration_ms": 0.17095800000004147,
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-GREEN/vitest-results.json"
+    },
+    {
+      "case_id": "B00-L05",
+      "test_full_name": "原四条 project_label 回归测试",
+      "expected": "原 4 条 labels 测试全部通过（hides_when_managed_service_has_no_project, shows_when_project_exists_and_no_prefix, shows_when_name_differs, shows_when_clash）",
+      "actual": "4/4 passed",
+      "result": "PASS",
+      "sub_tests": [
+        {
+          "full_name": "project_label hides_when_managed_service_has_no_project",
+          "status": "passed",
+          "duration_ms": 1.0076670000000831
+        },
+        {
+          "full_name": "project_label shows_when_project_exists_and_no_prefix",
+          "status": "passed",
+          "duration_ms": 0.18033300000001873
+        },
+        {
+          "full_name": "project_label shows_when_name_differs",
+          "status": "passed",
+          "duration_ms": 0.08429100000000744
+        },
+        {
+          "full_name": "project_label shows_when_clash",
+          "status": "passed",
+          "duration_ms": 0.6213749999999436
+        }
+      ],
+      "evidence": "/Users/wangjunnan/OpenIdeaProjects/Rust/PSMate/docs/qa/协同验收运行/R0001/orca/evidence/antigravity/B00-GREEN/vitest-results.json"
+    }
+  ],
+  "green_result": "PASS",
+  "green_summary": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0,
+    "skip": 0,
+    "blocked": 0,
+    "failed_case_ids": []
+  },
+  "green_unit_counts": {
+    "discovered": 8,
+    "executed": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "pending": 0,
+    "todo": 0,
+    "num_total_test_suites": 3,
+    "num_passed_test_suites": 3,
+    "num_failed_test_suites": 0,
+    "vitest_success_flag": true
+  },
+  "acceptance_ref": "acceptance.json",
+  "final_scope": "5条B00用例通过；与原50例分开统计"
+}

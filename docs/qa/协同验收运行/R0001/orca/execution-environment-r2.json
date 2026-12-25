@@ -1,0 +1,60 @@
+{
+  "revision": 2,
+  "parent": "execution-environment.json",
+  "recorded_at": "2026-12-25T07:47:13.571715+00:00",
+  "change": "仅QA依赖身份规则追加.vitest-cache排除，并明确序列化；不改任何产品配置/依赖/锁或旧manifest",
+  "ignored_directory_names": [
+    ".vite",
+    ".vite-temp",
+    ".vitest",
+    ".vitest-cache"
+  ],
+  "canonical_fingerprint_sha256": "4baa797388973274c0922a907dc598ef08a1d5ab47fae96b5ecd8c791eeed41e",
+  "entry_count": 3292,
+  "baseline_vs_current_equal": true,
+  "fingerprint_definition": {
+    "record_order": "按相对path字符串排序",
+    "regular_file_record": {
+      "path": "相对路径",
+      "sha256": "文件原字节SHA-256"
+    },
+    "symlink_record": {
+      "path": "相对路径",
+      "symlink": "os.readlink原始文本"
+    },
+    "key_order": "先path，再sha256或symlink",
+    "json": "ensure_ascii=false,separators=(逗号,冒号),sort_keys=false,无末尾换行,UTF-8",
+    "algorithm": "SHA-256"
+  },
+  "initial_original_fingerprint": "3ac6a34c7e6afb79eebf10a8202c9ca3045c7171176ce654313ff33fe29d9643",
+  "initial_original_fingerprint_reproduced": "3ac6a34c7e6afb79eebf10a8202c9ca3045c7171176ce654313ff33fe29d9643",
+  "initial_total_entries": 3308,
+  "initial_cache_entries": 16,
+  "current_cache_files": 6,
+  "ignored_changes_only": true,
+  "packages": {
+    "vitest": {
+      "version": "5.1.2",
+      "package_json_sha256": "4ab798164ae44d6b02122c37d9b3b86a3ffb3dc8ab96dff7eb8df9db4d1162e5"
+    },
+    "vite": {
+      "version": "6.4.6",
+      "package_json_sha256": "23a60ad52695386a9c9a32aac48c6ac5d73fd8c71bb74929619bbc454749ace0"
+    },
+    "jsdom": {
+      "version": "31.3.0",
+      "package_json_sha256": "a97342f08455b72b5a1bb35cb1b6a7544c14b42f5a772ad032afef1ac8f961cb"
+    },
+    "vue": {
+      "version": "3.5.48",
+      "package_json_sha256": "b8edaef95121e44c0ffcc737bc322154ff1b990ae196caddf8f0d6d5de9d35a3"
+    },
+    "@vitejs/plugin-vue": {
+      "version": "5.2.4",
+      "package_json_sha256": "fe2bf32e4fa92a72b463584da6940b5766b23dfe283a66a80ed1680cefe442b2"
+    }
+  },
+  "runtime_policy": "固定现有nvm Node v22.17.0，不通过pnpm软链位置推断实际Node版本",
+  "unit_test_command_policy": "Antigravity使用固定Node22执行冻结候选node_modules/vitest/vitest.mjs，仍为同一Vitest、项目vitest.config.ts及唯一labels.spec.ts；先核对--help，不写驱动或改配置",
+  "product_tests_rerun": false
+}

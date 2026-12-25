@@ -1,0 +1,15 @@
+{
+  "recorded_at": "2026-12-25T07:14:01.028724+00:00",
+  "user_message": "1、2都批准，先做B00，B01/B02继续暂停，开始吧。",
+  "scope": "本机Orca派单、隔离worktree、只读接单探针、B00两文件RED/GREEN、必要文档复制与候选冻结",
+  "authorized_product_paths": [
+    "src/lib/labels.ts",
+    "src/__tests__/labels.spec.ts"
+  ],
+  "b01": false,
+  "b02": false,
+  "dependency_install": false,
+  "config_lock_ci_changes": false,
+  "real_service_control": false,
+  "commit_push_merge_release": false
+}

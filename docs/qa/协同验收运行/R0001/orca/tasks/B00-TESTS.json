@@ -1,0 +1,73 @@
+{
+  "task_id": "B00-TESTS",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": "task_3236626d2847",
+  "orca_dispatch_id": "ctx_a2fcecef061f",
+  "run_id": "R0001",
+  "role": "zcode",
+  "kind": "test_authoring_only",
+  "state": "ACCEPTED",
+  "execution_authorized": true,
+  "approval_refs": [
+    "../approval.json",
+    "../permission-amendment-20261225-01.json"
+  ],
+  "candidate_id": null,
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "worktree_branch": "feat/qa-orca-b00",
+  "permission_mode": "YOLO",
+  "allowed_product_write_paths": [
+    "src/__tests__/labels.spec.ts"
+  ],
+  "allowed_receipt_paths": [
+    "inbox/zcode/B00-TESTS/result.json",
+    "evidence/zcode/B00-TESTS/"
+  ],
+  "forbidden_write_paths": [
+    "src/lib/labels.ts",
+    "package.json",
+    "vitest.config.ts",
+    "pnpm-lock.yaml",
+    "Cargo.lock"
+  ],
+  "case_ids": [
+    "B00-L01",
+    "B00-L02",
+    "B00-L03",
+    "B00-L04",
+    "B00-L05"
+  ],
+  "validation": "只交测试代码和静态差异；禁止执行测试/构建；主控Review后冻结旧产品+新测试，Antigravity执行RED",
+  "receipt_path": "inbox/zcode/B00-TESTS/result.json",
+  "evidence_dir": "evidence/zcode/B00-TESTS",
+  "attempt": 1,
+  "baseline_b00_files": [
+    {
+      "path": "src/lib/labels.ts",
+      "sha256": "f96448836965a8f64f9fa21b2bcb2e0a92455d848a5b9e5ce2381043bc5e9f73"
+    },
+    {
+      "path": "src/__tests__/labels.spec.ts",
+      "sha256": "18f971b15452ce42aca531dcf5ed8bbca8a54bdc544e1fe7feeac3c7fa234485"
+    }
+  ],
+  "lock_hashes": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "afff9cb781f4267bfb72e3696491dfa93a5c2f543f52a58fc7e8cda69421ac67"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "b1a1250d319e7878e411b9af18fc59f9fd1a94cdd057501d9ff15c044806f146"
+    },
+    {
+      "path": "spikes/collect/Cargo.lock",
+      "sha256": "585bbededed7dfc335da66f4fa0a1cad70f841e2ac6fe24df60457f7de431e47"
+    }
+  ],
+  "execution_environment_ref": "../execution-environment.json",
+  "spec_sha256": "f99bf4909775160fcfa7ca802e6a2a2e56e6de9a2e6f78eb95330cf7fcc8868d",
+  "follow_up_of": "ctx_35d048e48add",
+  "review_ref": "../evidence/codex/adoption/b00-tests-review.json",
+  "delivered_candidate_id": "C0001-RED"
+}

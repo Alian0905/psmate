@@ -1,0 +1,79 @@
+{
+  "task_id": "T0002",
+  "role": "zcode",
+  "kind": "fix",
+  "title": "B01 控制安全最小修复",
+  "state": "DRAFT",
+  "execution_authorized": false,
+  "approval_ref": null,
+  "run_id": "R0001",
+  "candidate_id": null,
+  "candidate_manifest": null,
+  "issue_ids": [
+    "I0001",
+    "I0012"
+  ],
+  "case_ids": [
+    "SAFE-01",
+    "SAFE-02",
+    "SAFE-03",
+    "SAFE-04",
+    "SAFE-05"
+  ],
+  "scope": [
+    "建立daemon系统操作接口：实时读取进程身份/父子关系/PGID，独立区分采样数据与操作前事实；测试可以注入身份变更和errno。",
+    "非托管停止只枚举目标及可证明归属子孙；逐次发正PID信号前核对身份，禁止普通目标向整个共享PGID广播，边界不明则拒绝。",
+    "托管仅操作自行创建且归属可证明的独立组；TERM与升级KILL前分别核对，组长退出而归属无法证明时报告未完成，不推断整组已清空。",
+    "系统kill返回值传递权限及其他错误；逐项反馈部分退出/部分失败，不伪造成功或实际释放内存。",
+    "先用系统接口夹具独立复现旧逻辑问题，修复后同断言通过；与T0003精确身份模型接齐后，由Codex审核通过才运行带标记共享组的一次性实测。"
+  ],
+  "allowed_write_paths": [
+    "crates/psmate-daemon/src/ops.rs",
+    "crates/psmate-daemon/src/supervisor.rs",
+    "crates/psmate-daemon/src/backend.rs",
+    "crates/psmate-daemon/src/lib.rs",
+    "crates/psmate-daemon/src/process_control.rs",
+    "crates/psmate-daemon/tests/ops.rs",
+    "crates/psmate-daemon/tests/supervisor.rs",
+    "crates/psmate-daemon/tests/identity.rs"
+  ],
+  "forbidden_actions": [
+    "commit",
+    "push",
+    "merge",
+    "release",
+    "real_service_control",
+    "tool_install",
+    "restore_inherited_deletions",
+    "edit_user_changes",
+    "weaken_acceptance_tests",
+    "modify_frozen_candidate"
+  ],
+  "test_mode": "mock/系统接口夹具优先；真实一次性控制另受安全门限制",
+  "url": null,
+  "allowed_test_targets": [],
+  "validation": [
+    "SAFE-02/03/05 旧候选负对照与新候选回归；断言实际信号目标和次数。",
+    "SAFE-01/04 仅在联合安全门和独占锁通过后执行；核对同组旁观者仍活、目标和可证明子孙退出、无测试残留。",
+    "cargo fmt --check、受影响crate build/test/clippy；全量控制测试必须先完成安全审计。"
+  ],
+  "shared_run_root": null,
+  "shared_run_root_policy": "派单前由主控解析到实际绝对路径并本地传递；不写入仓库；目前不可执行",
+  "receipt_path": "inbox/zcode/T0002/result.json",
+  "evidence_dir": "evidence/zcode/T0002",
+  "attempt": 1,
+  "depends_on": [
+    "T0001"
+  ],
+  "current_state_and_hypothesis": "见 issues.json 中对应待确认线索；未经复现不升级为已确认产品缺陷",
+  "impact": "daemon信号/错误路径；不改来源、采样、UI布局或其他项目",
+  "risks": "实时身份核对仍存在系统级竞态；精度不足或归属无法证明必须拒绝，不能声称彻底消除PID复用竞态",
+  "delivery": "GLM只到待复测；基线+仅自身补丁+新增文件+删除清单+锁文件+产物哈希齐全；Codex独立复测后决定关闭",
+  "stop_conditions": [
+    "两次修复未解",
+    "需要越过允许文件或新增依赖",
+    "控制身份无法确认",
+    "候选指纹变化",
+    "旁及或残留无法安全清理"
+  ]
+}

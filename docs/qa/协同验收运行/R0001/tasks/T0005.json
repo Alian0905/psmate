@@ -1,0 +1,70 @@
+{
+  "task_id": "T0005",
+  "role": "antigravity",
+  "kind": "ui_test",
+  "title": "实例选择与断线操作的mock页面首轮",
+  "state": "DRAFT",
+  "execution_authorized": false,
+  "approval_ref": null,
+  "run_id": "R0001",
+  "candidate_id": null,
+  "candidate_manifest": null,
+  "issue_ids": [
+    "I0002",
+    "I0005",
+    "I0007"
+  ],
+  "case_ids": [
+    "ID-03",
+    "SAFE-07",
+    "UI-01",
+    "UI-02",
+    "UI-04"
+  ],
+  "scope": [
+    "只访问主控提供的候选mock页面；验证点击/键盘实际请求instance_id、断线禁用、回收默认勾选与固定集合。",
+    "未提供fixture身份、URL和候选则BLOCKED；登录/浏览器/回执未验证时生成固定人工派单，禁止改接模型API。"
+  ],
+  "allowed_write_paths": [
+    "inbox/antigravity/T0005/result.json",
+    "evidence/antigravity/T0005/"
+  ],
+  "forbidden_actions": [
+    "commit",
+    "push",
+    "merge",
+    "release",
+    "real_service_control",
+    "tool_install",
+    "restore_inherited_deletions",
+    "edit_user_changes",
+    "weaken_acceptance_tests",
+    "modify_frozen_candidate"
+  ],
+  "test_mode": "mock/系统接口夹具优先；真实一次性控制另受安全门限制",
+  "url": null,
+  "allowed_test_targets": [],
+  "validation": [
+    "回执逐例预期/实际/结果/截图或trace，只有点击无断言不能通过。"
+  ],
+  "shared_run_root": null,
+  "shared_run_root_policy": "派单前由主控解析到实际绝对路径并本地传递；不写入仓库；目前不可执行",
+  "receipt_path": "inbox/antigravity/T0005/result.json",
+  "evidence_dir": "evidence/antigravity/T0005",
+  "attempt": 1,
+  "depends_on": [
+    "T0001",
+    "T0003"
+  ],
+  "current_state_and_hypothesis": "见 issues.json 中对应待确认线索；未经复现不升级为已确认产品缺陷",
+  "impact": "mock页面，无真实bridge",
+  "risks": "账号和浏览器权限尚未验证；浏览器证据不能替代macOS原生",
+  "delivery": "GLM只到待复测；基线+仅自身补丁+新增文件+删除清单+锁文件+产物哈希齐全；Codex独立复测后决定关闭",
+  "stop_conditions": [
+    "两次修复未解",
+    "需要越过允许文件或新增依赖",
+    "控制身份无法确认",
+    "候选指纹变化",
+    "旁及或残留无法安全清理"
+  ]
+}

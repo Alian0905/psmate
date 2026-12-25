@@ -1,0 +1,541 @@
+{
+  "format_version": 1,
+  "run_id": "R0001",
+  "phase": 1,
+  "confirmed_product_defects": 0,
+  "items": [
+    {
+      "issue_id": "I0001",
+      "severity": "严重",
+      "type": "设计差异",
+      "source": "S-01",
+      "candidate_id": null,
+      "design_clause": "5",
+      "case_ids": [
+        "SAFE-01",
+        "SAFE-02",
+        "SAFE-03",
+        "SAFE-04",
+        "SAFE-05"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "普通进程停止广播 PGID；首次比对旧采样；托管 TERM/KILL 前缺实时组归属核对；真实 kill 错误被吞",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-01"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "系统控制层将采样身份当授权事实，Signal 仅表达组信号且丢弃 errno",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-daemon/src/ops.rs",
+        "crates/psmate-daemon/src/supervisor.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0002",
+      "severity": "严重",
+      "type": "设计差异",
+      "source": "S-02",
+      "candidate_id": null,
+      "design_clause": "3",
+      "case_ids": [
+        "ID-01",
+        "ID-02",
+        "ID-03",
+        "ID-04",
+        "LIFE-01",
+        "LOG-01"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "列表动态编号与 resolve_display 的活行排名参与控制；裸键定位最新实例",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-02"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "服务配置键、展示编号和运行实例控制身份混用",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-daemon/src/engine.rs",
+        "crates/psmate-daemon/src/supervisor.rs",
+        "crates/psmate-daemon/src/backend.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0003",
+      "severity": "一般",
+      "type": "设计差异",
+      "source": "S-03",
+      "candidate_id": null,
+      "design_clause": "4",
+      "case_ids": [
+        "SRC-01",
+        "SRC-02",
+        "SRC-03",
+        "SRC-04",
+        "SAFE-06",
+        "SAFE-07"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "每个工具规则先祖先后环境再短路；来源锚点消失即 Orphan；cleanup 直接遍历",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-03"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "全局证据优先级和来源结束/用户确认语义尚未迁移",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-core/src/launcher.rs",
+        "crates/psmate-core/src/orphan.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0004",
+      "severity": "一般",
+      "type": "设计差异",
+      "source": "S-04",
+      "candidate_id": null,
+      "design_clause": "6",
+      "case_ids": [
+        "STATE-01",
+        "STATE-03",
+        "LIFE-03"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "engine 根据端口或运行超过60秒判 Running",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-04"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "旧就绪推断与运行事实混用",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-daemon/src/engine.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0005",
+      "severity": "严重",
+      "type": "设计差异",
+      "source": "S-05",
+      "candidate_id": null,
+      "design_clause": "5,8",
+      "case_ids": [
+        "UI-01",
+        "UI-02",
+        "ID-03",
+        "STATE-02",
+        "LIFE-01"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "App 自建 actions 无 restart 却被模板调用，未接 useActions/useKeyboard，canAct 未传入实际操作",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-05"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "真实入口绕过已有辅助函数；尚未运行类型检查或页面",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "src/App.vue",
+        "src/lib/daemon.ts"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0006",
+      "severity": "一般",
+      "type": "设计差异",
+      "source": "S-06",
+      "candidate_id": null,
+      "design_clause": "2,5,8",
+      "case_ids": [
+        "LOG-01",
+        "LOG-02",
+        "UI-05",
+        "UI-06"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "日志抽屉固定空 lines，改名/分类/分组存在空处理；App 未消费布局事件",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-06"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "主入口接线尚未完成；具体可达菜单需浏览器核实",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "src/App.vue"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0007",
+      "severity": "一般",
+      "type": "测试基础设施",
+      "source": "S-07",
+      "candidate_id": null,
+      "design_clause": "QA 4,5",
+      "case_ids": [
+        "ID-03",
+        "UI-01",
+        "UI-04",
+        "LOG-03"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "E2E 相对 fixture 路径落到 tests/src；init 时读取不存在节点，后注入只设属性；多例无断言",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-07"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "测试注入时序、路径与契约不正确；未运行测试故不报产品失败",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "tests/e2e/main.spec.ts"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0008",
+      "severity": "一般",
+      "type": "测试基础设施",
+      "source": "S-08",
+      "candidate_id": null,
+      "design_clause": "QA 5",
+      "case_ids": [
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-04"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "package 缺 typescript/vue-tsc/Playwright/axe/Tauri CLI；Vitest 未显式排除 E2E；CI 无前端检查",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-08"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "检查入口与依赖未闭合；实际测试发现数未执行",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "package.json",
+        "vitest.config.ts",
+        ".github/workflows/ci.yml"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0009",
+      "severity": "一般",
+      "type": "设计差异",
+      "source": "S-09",
+      "candidate_id": null,
+      "design_clause": "7",
+      "case_ids": [
+        "COL-01",
+        "COL-02",
+        "COL-03",
+        "COL-04",
+        "COL-05",
+        "COL-06",
+        "UI-02"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "Watch 订阅数决定频率；collect join 全部来源后返回；失败 Vec::new；前端无 seq/session 防旧覆盖",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-09"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "采样调度、来源缓存和会话门控尚未按新设计迁移；终端显示影响待实测",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-daemon/src/backend.rs",
+        "crates/psmate-daemon/src/collect/mod.rs",
+        "src/lib/daemon.ts"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0010",
+      "severity": "一般",
+      "type": "测试基础设施",
+      "source": "S-10",
+      "candidate_id": null,
+      "design_clause": "9",
+      "case_ids": [
+        "PKG-01",
+        "PKG-02"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "发布脚本 pnpm tauri 没有对应依赖；bundle 无 externalBin；release workflow 未执行打包链",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-10"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "开发产物与随包工具链未形成可核验交付；未执行包构建",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "scripts/release/build.sh",
+        "src-tauri/tauri.conf.json",
+        ".github/workflows/release.yml"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0011",
+      "severity": "一般",
+      "type": "设计差异",
+      "source": "S-11",
+      "candidate_id": null,
+      "design_clause": "9",
+      "case_ids": [
+        "ID-05",
+        "LIFE-02"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "core state.rs 直接读写文件系统",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-11"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "与 core 纯逻辑边界不符；单列后续处理，不整体重构",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-core/src/state.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0012",
+      "severity": "严重",
+      "type": "测试基础设施",
+      "source": "S-12",
+      "candidate_id": null,
+      "design_clause": "QA 7",
+      "case_ids": [
+        "SAFE-01",
+        "SAFE-02",
+        "SAFE-03",
+        "SAFE-04",
+        "SAFE-05"
+      ],
+      "reproduction_steps": [
+        "按 evidence/codex/phase1/static-evidence.json 的文件与行核对",
+        "授权后在隔离旧候选增加关键断言，先证明会失败；本轮未执行"
+      ],
+      "expected": "见对应设计条款和 cases.csv 的预期结果",
+      "actual": "TestEnv 清理直接向跟踪 PID/PGID 发信号；部分测试可生成 schema/bindings",
+      "evidence": [
+        "evidence/codex/phase1/static-evidence.json#S-12"
+      ],
+      "reproduction": "静态线索；未运行复现",
+      "root_cause_or_hypothesis": "测试自身也缺发送前实时身份核对和安全门；不能因使用临时 HOME 就直接跑全量",
+      "owner": "Codex 主控待派单；业务实现 ZCode/GLM，测试入口 Codex",
+      "related_files": [
+        "crates/psmate-daemon/tests/common/mod.rs",
+        "src-tauri/src/lib.rs",
+        "crates/psmate-core/tests/state.rs"
+      ],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行",
+      "priority_note": "级别为建议，未经复现不记为已确认产品缺陷"
+    },
+    {
+      "issue_id": "I0013",
+      "severity": "一般",
+      "type": "环境阻塞",
+      "source": "ENV-01",
+      "candidate_id": null,
+      "design_clause": "9",
+      "case_ids": [
+        "PKG-01",
+        "PKG-02"
+      ],
+      "reproduction_steps": [
+        "阶段1只读工具/配置核对"
+      ],
+      "expected": "条件已核实；尚不能断言 cargo/Tauri 构建被阻塞",
+      "actual": "active developer directory 为 CLT，xcodebuild -version 退出1；SDK 14.5 可读",
+      "evidence": [
+        "evidence/codex/phase1/environment-commands.json"
+      ],
+      "reproduction": "环境事实已核实；产品用例未执行",
+      "owner": "Codex",
+      "related_files": [],
+      "attempts": 0,
+      "status": "待确认",
+      "fix_candidate": null,
+      "verification_result": "未执行"
+    },
+    {
+      "issue_id": "I0014",
+      "severity": "一般",
+      "type": "环境阻塞",
+      "source": "ENV-02",
+      "candidate_id": null,
+      "design_clause": "QA 5",
+      "case_ids": [
+        "UI-01",
+        "UI-02"
+      ],
+      "reproduction_steps": [
+        "阶段1只读工具/配置核对"
+      ],
+      "expected": "默认页面地址不可使用；建议授权后用另一个经检查的端口，无需关闭现有服务",
+      "actual": "默认5173有监听者；未停止或访问占用者",
+      "evidence": [
+        "evidence/codex/phase1/port-check.json"
+      ],
+      "reproduction": "环境事实已核实；产品用例未执行",
+      "owner": "Codex",
+      "related_files": [],
+      "attempts": 0,
+      "status": "阻塞",
+      "fix_candidate": null,
+      "verification_result": "未执行"
+    },
+    {
+      "issue_id": "I0015",
+      "severity": "一般",
+      "type": "环境阻塞",
+      "source": "ENV-03",
+      "candidate_id": null,
+      "design_clause": "QA 1",
+      "case_ids": [
+        "SRC-02"
+      ],
+      "reproduction_steps": [
+        "阶段1只读工具/配置核对"
+      ],
+      "expected": "仅自动派单接线阻塞，不阻塞人工派单或功能QA；本轮无外部任务探针",
+      "actual": "PATH 未发现 zcode/codex；ZCode.app 存在；agy 1.6.1 help 有 print/json，但登录浏览器和回执未验证",
+      "evidence": [
+        "evidence/codex/phase1/environment-commands.json",
+        "evidence/codex/phase1/tool-inventory.json"
+      ],
+      "reproduction": "环境事实已核实；产品用例未执行",
+      "owner": "Codex",
+      "related_files": [],
+      "attempts": 0,
+      "status": "阻塞",
+      "fix_candidate": null,
+      "verification_result": "未执行"
+    },
+    {
+      "issue_id": "I0016",
+      "severity": "优化",
+      "type": "范围外",
+      "source": "SCOPE-01",
+      "candidate_id": null,
+      "design_clause": "2",
+      "case_ids": [
+        "UI-05"
+      ],
+      "reproduction_steps": [
+        "阶段1只读工具/配置核对"
+      ],
+      "expected": "功能本体不计必过；应隐藏的入口仍由 UI-05 验收",
+      "actual": "Docker 控制/未完成日志、brew/launchd控制、分类分组编辑、登录启动与通知后排；MCP/远程/自动更新不在本轮",
+      "evidence": [
+        "evidence/codex/phase1/baseline/design/01-设计方案.md"
+      ],
+      "reproduction": "设计范围登记",
+      "owner": "Codex",
+      "related_files": [],
+      "attempts": 0,
+      "status": "范围外",
+      "fix_candidate": null,
+      "verification_result": "未执行"
+    }
+  ]
+}

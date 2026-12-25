@@ -1,0 +1,129 @@
+{
+  "business_run_id": "R0001",
+  "batch": "B00",
+  "business_acceptance_id": "B00-ACCEPT",
+  "recorded_at": "2026-12-25T07:59:37.253165+00:00",
+  "reviewer": "Codex主控",
+  "orca_run_id": "run_709c7881e2aa",
+  "orca_task_id": null,
+  "orca_dispatch_id": null,
+  "record_kind": "主控本地证据验收；非Orca派发任务",
+  "orchestration_result": "PASS_B00_LOCAL",
+  "product_result": "PASS_UNIT_ONLY",
+  "accepted_candidate_id": "C0002-GREEN",
+  "red_candidate_id": "C0001-RED",
+  "source_base_commit": "4e2695ff219a9cde85515b34bb3ac334ab963d84",
+  "worktree_branch": "feat/qa-orca-b00",
+  "changes": [
+    {
+      "path": "src/lib/labels.ts",
+      "author": "ZCode/GLM",
+      "purpose": "跨项目同名冲突优先于项目前缀省略，其他分支与表达式保持",
+      "numstat": {
+        "added": 3,
+        "deleted": 2
+      }
+    },
+    {
+      "path": "src/__tests__/labels.spec.ts",
+      "author": "ZCode/GLM",
+      "purpose": "新增四组确定性合成回归，原四测试原字节保留",
+      "numstat": {
+        "added": 66,
+        "deleted": 0
+      }
+    }
+  ],
+  "test_executor": "Antigravity",
+  "red": {
+    "candidate_id": "C0001-RED",
+    "task_id": "task_646c74422d30",
+    "dispatch_id": "ctx_24f3af335732",
+    "unit_counts": {
+      "discovered": 8,
+      "executed": 8,
+      "passed": 7,
+      "failed": 1,
+      "skipped": 0,
+      "pending": 0,
+      "todo": 0,
+      "num_total_test_suites": 3,
+      "num_passed_test_suites": 1,
+      "num_failed_test_suites": 2,
+      "vitest_success_flag": false
+    },
+    "case_counts": {
+      "total": 5,
+      "pass": 4,
+      "fail": 1,
+      "skip": 0,
+      "blocked": 0,
+      "failed_case_ids": [
+        "B00-L01"
+      ]
+    },
+    "product_result": "FAIL",
+    "target": "B00-L01",
+    "runs": 1
+  },
+  "green": {
+    "candidate_id": "C0002-GREEN",
+    "task_id": "task_202040e86273",
+    "dispatch_id": "ctx_6ea02c5f71b5",
+    "unit_counts": {
+      "discovered": 8,
+      "executed": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "pending": 0,
+      "todo": 0,
+      "num_total_test_suites": 3,
+      "num_passed_test_suites": 3,
+      "num_failed_test_suites": 0,
+      "vitest_success_flag": true
+    },
+    "case_counts": {
+      "total": 5,
+      "pass": 5,
+      "fail": 0,
+      "skip": 0,
+      "blocked": 0,
+      "failed_case_ids": []
+    },
+    "product_result": "PASS",
+    "runs": 1
+  },
+  "same_test_sha256": "3bd1b2ecfef137e2e47485482467e353ed0ec5a85e4ec2fa9676bb0bd71c1d6e",
+  "same_dependency_fingerprint_r2": "4baa797388973274c0922a907dc598ef08a1d5ab47fae96b5ecd8c791eeed41e",
+  "same_node": "v22.17.0",
+  "same_vitest": "5.1.2",
+  "issue_closure": {
+    "issue_id": "I0017",
+    "severity": "一般",
+    "status": "已验证",
+    "attempts": 1,
+    "scope": "纯展示函数单元；不包括页面入口或完整ID-01"
+  },
+  "evidence_refs": [
+    "evidence/antigravity/B00-RED/vitest-results.json",
+    "evidence/antigravity/B00-GREEN/vitest-results.json",
+    "evidence/codex/adoption/b00-red-review.json",
+    "evidence/codex/adoption/b00-fix-review.json",
+    "evidence/codex/adoption/b00-final-boundary-check.json"
+  ],
+  "scope_limits": {
+    "original_50_unexecuted": 50,
+    "build_typecheck_lint": "未执行",
+    "page_native_process_control_packaging_performance": "未执行",
+    "b01": "暂停/未授权",
+    "b02": "暂停/未授权",
+    "remaining_16_historical_items": "原编号与原状态保留，不因B00关闭",
+    "commit_push_merge_release_checkpoint": "未执行",
+    "code_in_coordinator_original_workspace": "未回填；两文件改动仅独立修复worktree及冻结候选"
+  },
+  "permission_mode": "所有参与agent/worker保持最新用户授权YOLO",
+  "next": "仅提出B01/B02新角色与单独授权建议，不执行",
+  "final_report": "reports/01-B00验收报告-20261225.md",
+  "next_batch_proposal": "reports/02-B01与B02后续建议-20261225.md"
+}
